@@ -770,15 +770,28 @@ function buildSong(res, lrc, meta = {}) {
   const spans = L.map((x, i) => (i + 1 < L.length ? L[i + 1].b : b1 + 1) - x.b).filter(n => n > 0).sort((a, c) => a - c);
   const typ = Math.max(1, spans[Math.floor(spans.length / 2)] || 2);
   const cnt = {}; L.forEach(x => { const n = normW(x.w); cnt[n] = (cnt[n] || 0) + 1; });
+  // frases sueltas del cantante sobre la intro o el montuno final (pregones, "¡eh!", un estribillo repetido):
+  // la letra "de verdad" empieza en el primer grupo de 3 versos distintos, seguidos y con varias palabras
+  const gaps = L.slice(1).map((x, i) => x.t - L[i].t).sort((a, c) => a - c), mg = gaps[Math.floor(gaps.length / 2)] || 4;
+  const words = x => x.w.split(/\s+/).filter(Boolean).length;
+  const real = i => i >= 0 && i + 2 < L.length && new Set([0, 1, 2].map(k => normW(L[i + k].w))).size === 3 &&
+    L[i + 1].t - L[i].t <= mg * 1.6 && L[i + 2].t - L[i + 1].t <= mg * 1.6 && (words(L[i]) + words(L[i + 1]) + words(L[i + 2])) / 3 >= 4 &&
+    Math.min(words(L[i]), words(L[i + 1]), words(L[i + 2])) >= 2 && !(i > 0 && normW(L[i - 1].w) === normW(L[i].w)) && !(i + 3 < L.length && normW(L[i + 3].w) === normW(L[i + 2].w));
+  let first = 0; while (first < L.length - 2 && !real(first)) first++; if (!real(first)) first = 0;
+  let lastR = L.length - 1; { let g = L.length - 3; while (g > first && !real(g)) g--; if (real(g)) lastR = g + 2; }
   let cur = '', nV = 0, nC = 0, nI = 0, pend = [];
   const head = name => { if (name !== cur) { out.push('', '[' + name + ']'); cur = name; } };
   const instr = (from, to, last) => { if (to <= from) return; const name = from <= b0 ? 'Intro' : last ? 'Final' : 'Interludio' + (++nI > 1 ? ' ' + nI : ''); out.push('', '[' + name + ']'); cur = name; const t = toText(bars.slice(from, to)); if (t) out.push(t); };
   instr(b0, L[0].b, false);
   L.forEach((x, i) => {
     let end = i + 1 < L.length ? L[i + 1].b : b1 + 1;
-    const chorus = cnt[normW(x.w)] > 1;
-    const sec = chorus ? 'Coro' : 'Estrofa';
-    if (!cur.startsWith(sec)) head(chorus ? 'Coro' + (++nC > 1 ? ' ' + nC : '') : 'Estrofa' + (++nV > 1 ? ' ' + nV : ''));
+    if (i < first) head('Intro');
+    else if (i > lastR) head('Montuno');
+    else {
+      const chorus = cnt[normW(x.w)] > 1;
+      const sec = chorus ? 'Coro' : 'Estrofa';
+      if (!cur.startsWith(sec)) head(chorus ? 'Coro' + (++nC > 1 ? ' ' + nC : '') : 'Estrofa' + (++nV > 1 ? ' ' + nV : ''));
+    }
     // un verso que dura mucho más de lo normal deja una parte instrumental atrás
     let tail = null; if (end - x.b > typ * 2 + 2) { tail = [x.b + typ, end]; end = x.b + typ; }
     if (end <= x.b) { pend.push(x.w); return; } // dos versos en el mismo compás: se juntan
