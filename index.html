@@ -647,26 +647,40 @@ function analyze(samples, sampleRate, opts = {}) {
   }
   dia = diatonic(key); em = emis();
   const path = viterbi(em, K, stay, change);
-  // fase del compás: donde más cambios caen
-  const bpb = opts.beatsPerBar || 4, ph = new Array(bpb).fill(0);
-  for (let i = 1; i < B; i++) if (path[i] !== path[i - 1]) ph[i % bpb]++;
-  const phase = ph.indexOf(Math.max(...ph));
+  // dónde cae el "1": programación dinámica sobre los pulsos. Lo normal es un compás entero
+  // (bpb pulsos); un compás corto (la mitad) se permite, pero cuesta: sirve para los 2/4 sueltos.
+  const bpb = opts.beatsPerBar || 4, half = bpb % 2 ? 0 : bpb / 2;
+  const chg = path.map((j, i) => i > 0 && j !== path[i - 1] ? 1 : 0);
+  const ev = i => chg[i] + (i + half < B && chg[i + half] ? 0.25 : 0); // cambio en el 1, y algo en el 3
+  const P2 = opts.shortBarCost != null ? opts.shortBarCost : 2.2;
+  const best = new Float64Array(B).fill(-1e9), from = new Int32Array(B).fill(-1);
+  for (let i = 0; i < B; i++) {
+    if (i < bpb) best[i] = ev(i);
+    if (i >= bpb && best[i - bpb] + ev(i) > best[i]) { best[i] = best[i - bpb] + ev(i); from[i] = i - bpb; }
+    if (half && i >= half && best[i - half] + ev(i) - P2 > best[i]) { best[i] = best[i - half] + ev(i) - P2; from[i] = i - half; }
+  }
+  let last = B - 1; for (let i = Math.max(0, B - bpb); i < B; i++) if (best[i] > best[last]) last = i;
+  const downs = []; for (let i = last; i >= 0; i = from[i]) downs.unshift(i);
+  const isDown = new Uint8Array(B), barLen = new Int32Array(B).fill(bpb), posIn = new Int32Array(B);
+  downs.forEach((d, k) => { isDown[d] = 1; const L = k + 1 < downs.length ? downs[k + 1] - d : bpb; for (let j = d; j < Math.min(B, d + L); j++) { barLen[j] = L; posIn[j] = j - d; } });
+  for (let j = 0; j < (downs[0] || 0); j++) posIn[j] = bpb - downs[0] + j;
   // segundo pase: cambiar fuera del 1 o del 3 cuesta más
-  const changeAt = i => { const p = ((i - phase) % bpb + bpb) % bpb; return p === 0 ? -0.6 : (bpb % 2 === 0 && p === bpb / 2) ? -1.3 : -2.0; };
+  const changeAt = i => { const p = posIn[i]; return p === 0 ? -0.6 : (barLen[i] === bpb && half && p === half) ? -1.3 : -2.0; };
   const path2 = viterbi(em, K, stay, changeAt);
   const name = j => j === S - 1 ? 'N' : C[j].name;
-  const beatT = beats.map(f => (f * F.hop + F.N / 2) / sr); // segundos (inicio de ventana)
+  const beatT = beats.map(f => (f * F.hop + F.N / 2) / sr);
   // compases
   const bars = [];
-  for (let i = phase - bpb; i < B; i += bpb) {
-    const idx = []; for (let k = 0; k < bpb; k++) if (i + k >= 0 && i + k < B) idx.push(i + k);
-    if (!idx.length) continue;
-    const h1 = idx.filter(k => k < i + bpb / 2), h2 = idx.filter(k => k >= i + bpb / 2);
-    const maj = arr => { const c = {}; arr.forEach(k => c[path2[k]] = (c[path2[k]] || 0) + 1); let b = null, n = -1; for (const k in c) if (c[k] > n) { n = c[k]; b = +k; } return b; };
-    const a = maj(h1.length ? h1 : idx), b = maj(h2.length ? h2 : idx);
-    const conf = idx.reduce((s, k) => s + margin(em[k], path2[k]), 0) / idx.length;
-    bars.push({ t: beatT[idx[0]], chords: a === b ? [name(a)] : [name(a), name(b)], conf });
-  }
+  const maj = arr => { const c = {}; arr.forEach(k => c[path2[k]] = (c[path2[k]] || 0) + 1); let b = null, n = -1; for (const k in c) if (c[k] > n) { n = c[k]; b = +k; } return b; };
+  const pushBar = idx => {
+    if (!idx.length) return;
+    const L = idx.length, len = L / bpb;
+    const conf = idx.reduce((s, k) => s + margin(em[k], path2[k]), 0) / L;
+    if (L >= bpb && half) { const a = maj(idx.slice(0, half)), b = maj(idx.slice(half)); bars.push({ t: beatT[idx[0]], len: 1, chords: a === b ? [name(a)] : [name(a), name(b)], conf }); }
+    else bars.push({ t: beatT[idx[0]], len, chords: [name(maj(idx))], conf });
+  };
+  if (downs[0] > 0) pushBar(Array.from({ length: downs[0] }, (_, k) => k));
+  downs.forEach((d, k) => { const e = k + 1 < downs.length ? downs[k + 1] : Math.min(B, d + bpb); pushBar(Array.from({ length: e - d }, (_, j) => d + j)); });
   const segs = []; path2.forEach((j, i) => { const n = name(j); if (!segs.length || segs[segs.length - 1].c !== n) segs.push({ c: n, t: beatT[i], beat: i }); });
   // dónde empieza y termina la música: volumen por pulso contra el volumen típico del tema
   const rms = beatT.map((t, i) => { const a = Math.max(0, Math.floor((t) * sr)), z = Math.min(y.length, Math.floor((beatT[i + 1] || t + 60 / bt.bpm) * sr)); let e = 0; for (let k = a; k < z; k++) e += y[k] * y[k]; return Math.sqrt(e / Math.max(1, z - a)); });
@@ -695,15 +709,7 @@ function viterbi(em, K, stay, change) {
 }
 /* formato Skore: 4 compases por renglón, C*2 para acordes que duran varios compases */
 function toText(bars) {
-  const toks = []; let i = 0;
-  while (i < bars.length) {
-    const b = bars[i];
-    if (b.chords.length === 2) { toks.push(b.chords[0] + '*0.5', b.chords[1] + '*0.5'); i++; continue; }
-    let n = 1; while (i + n < bars.length && bars[i + n].chords.length === 1 && bars[i + n].chords[0] === b.chords[0] && n < 8) n++;
-    toks.push(b.chords[0] === 'N' ? 'N.C.' + (n > 1 ? '' : '') : b.chords[0] + (n > 1 ? '*' + n : ''));
-    if (b.chords[0] === 'N' && n > 1) for (let k = 1; k < n; k++) toks.push('N.C.');
-    i += n;
-  }
+  const toks = barTokens(bars).flatMap(t => t.c === 'N' ? Array.from({ length: Math.max(1, Math.round(t.d)) }, () => 'N.C.') : [t.s]);
   const lines = []; let cur = [], bars4 = 0;
   for (const t of toks) { const m = t.match(/\*(\d+(?:\.\d+)?)$/); cur.push(t); bars4 += m ? +m[1] : 1; if (bars4 >= 4) { lines.push(cur.join('   ')); cur = []; bars4 = 0; } }
   if (cur.length) lines.push(cur.join('   '));
@@ -730,9 +736,10 @@ const normW = s => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u0
 function barTokens(bars) {
   const toks = []; let i = 0;
   while (i < bars.length) {
-    const b = bars[i];
-    if (b.chords.length === 2) { toks.push({ c: b.chords[0], d: .5 }, { c: b.chords[1], d: .5 }); i++; continue; }
-    let n = 1; while (i + n < bars.length && bars[i + n].chords.length === 1 && bars[i + n].chords[0] === b.chords[0]) n++;
+    const b = bars[i], len = b.len || 1;
+    if (b.chords.length === 2) { toks.push({ c: b.chords[0], d: len / 2 }, { c: b.chords[1], d: len / 2 }); i++; continue; }
+    if (len !== 1) { toks.push({ c: b.chords[0], d: len }); i++; continue; }
+    let n = 1; while (i + n < bars.length && (bars[i + n].len || 1) === 1 && bars[i + n].chords.length === 1 && bars[i + n].chords[0] === b.chords[0] && n < 8) n++;
     toks.push({ c: b.chords[0], d: n }); i += n;
   }
   return toks.map(t => ({ ...t, s: (t.c === 'N' ? 'N.C.' : t.c) + (t.d === 1 ? '' : '*' + t.d) }));
@@ -1117,6 +1124,8 @@ todos: ritardando y calderón en el último acorde.`};
 const EX3={id:'ej-3',builtin:1,lrc:8239045,title:'Amores como el nuestro',artist:'Jerry Rivera',bpm:97,beats:4,key:'Am',text:`[Intro]
 Am   G   Am   G
 Am   G   Am   G
+E7*0.5
+bajo: en el compás de 2/4 (E7), subida cromática de Mi a La en corcheas, desde el contratiempo del 1.
 todos: la grabación de estudio (3:17) arranca con 4 compases de percusión sola; contá desde que entra la armonía.
 bajo: tumbao, anticipando el acorde siguiente en el 4.
 piano: montuno sobre cada acorde.
