@@ -367,7 +367,7 @@ C*2   D   Em*0.5
     <div class="row" style="margin-top:8px"><button data-act="adhalf">Tempo ÷2</button><button data-act="addouble">Tempo ×2</button><span class="status" style="margin:0">si salió al doble o a la mitad</span></div>
     <div class="status" id="adLrc"></div>
     <p class="status" id="adDiag"></p>
-    <div class="row" style="margin-top:12px"><button class="primary" data-act="adsave">Revisar y guardar</button></div>
+    <div class="row" style="margin-top:12px"><button class="primary" data-act="adsave">Revisar y guardar</button><button id="adAud" data-act="adaud" hidden>Guardar audio (para afinar el detector)</button></div>
   </div>
   <p style="margin-top:16px"><button class="link2" data-act="adhand">O pegá el cifrado a mano</button></p>
 </div></div>
@@ -1688,6 +1688,8 @@ async function adStop(quiet){
   if(!x){$('#adLrc').textContent='';$('#adErr').textContent='No pude leer la grabación. Probá de nuevo.';return}
   const got=x.length/xsr;
   $('#adDiag').textContent=`Escuché ${fmtT(wall)} y analicé ${fmtT(got)}.`+(got<wall*0.97?' Se perdió parte del audio: el tempo puede salir corrido.':'');
+  // solo para afinar el detector: aparece si la dirección tiene ?afinar
+  AD.blob=new Blob(AD.parts,{type:AD.parts[0].type});$('#adAud').hidden=!/[?&]afinar/.test(location.search);
   AD.last={x,sr:xsr};AD.bpm=null;AD.lrcList=[];AD.lrcPick=null;adRun();
 }
 function adRun(){
@@ -1964,6 +1966,7 @@ function act(a,el){
     case'adhalf':if(AD.last&&AD.bpm){AD.bpm/=2;adRun()}break;
     case'addouble':if(AD.last&&AD.bpm){AD.bpm*=2;adRun()}break;
     case'adsave':adSave();break;
+    case'adaud':{const b=AD.blob;if(!b)break;const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=($('#adT').value.trim()||'tema').replace(/[\\/:*?"<>|]/g,'')+(/ogg/.test(b.type)?'.ogg':/mp4/.test(b.type)?'.m4a':'.webm');document.body.appendChild(a);a.click();a.remove();break}
     case'adrelrc':(async()=>{if(!AD.res)return;await adFindLyrics();adLrcUI();adCompose()})();break;
     case'rate':rate(+el.dataset.v);break;
     case'edit':openEditor(findSong(el.dataset.id));break;
