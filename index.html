@@ -667,7 +667,7 @@ function analyze(samples, sampleRate, opts = {}) {
   // anacrusa: si arranca la melodía y el bajo entra 2 tiempos después, el 1 es donde entra el bajo.
   // Si eso deja la cuenta medio compás corrida respecto de lo que dice la armonía, hay un 2/4 que la reacomoda:
   // va donde un acorde se sostiene un compás y medio o más (la costura entre la intro y lo que sigue).
-  let anac = null;
+  let anac = null; const shiftR = []; // tramos con la cuenta corrida por la anacrusa: ahí el acorde se escribe en el 1
   if (half && opts.anacrusis !== false) {
     const first = live.findIndex(v => v > 0.15);
     const lows = lowB.slice(first + bpb * 2, first + bpb * 10).sort((a, c) => a - c), lm = lows[Math.floor(lows.length / 2)] || 0;
@@ -684,7 +684,7 @@ function analyze(samples, sampleRate, opts = {}) {
           const pre = []; for (let b = bassIn; b + bpb <= cut - half; b += bpb) pre.push(b);
           const lead = []; for (let b = bassIn - bpb; b >= 0; b -= bpb) lead.unshift(b);
           downs = [...lead, ...pre, cut - half, ...downs.filter(d => d >= cut)];
-          anac = { pickup: half, shortAt: [cut - half] };
+          anac = { pickup: half, shortAt: [cut - half] }; shiftR.push([bassIn, cut - half]);
           // si la intro vuelve más adelante (mismos acordes, pulso a pulso, terminando igual), trae la misma costura:
           // un 2/4 al entrar (corta el compás anterior) y otro al salir
           const seq = path.slice(bassIn, Math.min(B, cut + bpb)), L = seq.length;
@@ -696,7 +696,7 @@ function analyze(samples, sampleRate, opts = {}) {
             let b = c2 - half; while (b - bpb >= e - m) b -= bpb; // primer compás corrido de la vuelta de la intro
             if (b - half <= cut) continue;
             downs = [...downs.filter(d => d < b - half), b - half, ...(() => { const o = []; for (let k = b; k <= c2 - half; k += bpb) o.push(k); return o; })(), ...downs.filter(d => d >= c2)];
-            anac.shortAt.push(b - half, c2 - half);
+            anac.shortAt.push(b - half, c2 - half); shiftR.push([b, c2 - half]);
             c2 += bpb * 4;
           }
         }
@@ -718,6 +718,7 @@ function analyze(samples, sampleRate, opts = {}) {
     if (!idx.length) return;
     const L = idx.length, len = L / bpb;
     const conf = idx.reduce((s, k) => s + margin(em[k], path2[k]), 0) / L;
+    if (L >= bpb && half && shiftR.some(([a, z]) => idx[0] >= a && idx[0] < z)) { bars.push({ t: beatT[idx[0]], len: 1, chords: [name(path2[idx[0]])], conf }); return; } // el que suena en el 1
     if (L >= bpb && half) { const a = maj(idx.slice(0, half)), b = maj(idx.slice(half)); bars.push({ t: beatT[idx[0]], len: 1, chords: a === b ? [name(a)] : [name(a), name(b)], conf }); }
     else bars.push({ t: beatT[idx[0]], len, chords: [name(maj(idx))], conf });
   };
