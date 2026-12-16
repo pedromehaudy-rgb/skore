@@ -816,26 +816,50 @@ function buildLoose(res, plain, meta = {}) {
   out.push('{tempo: ' + Math.round(res.bpm) + '}', '{key: ' + res.key + '}', '{sync: manual}');
   if (!stanzas.length) { out.push('', '[Acordes]', toText(bars.slice(b0, b1 + 1))); return { text: out.join('\n') }; }
   const cnt = {}; stanzas.flat().forEach(l => { const n = normW(l); cnt[n] = (cnt[n] || 0) + 1; });
-  const nLines = stanzas.reduce((a, s) => a + s.length, 0);
-  const intro = Math.min(8, Math.max(0, meta.introBars != null ? meta.introBars : 4)), outro = Math.min(8, 4);
+  // estrofas "de pregón" (frases sueltas del cantante, una frase repetida): van sobre la intro o el montuno, no como verso
+  const nw = l => l.split(/\s+/).filter(Boolean).length;
+  const adlib = st => st.reduce((a, l) => a + nw(l), 0) / st.length < 3.5 || new Set(st.map(normW)).size <= Math.max(1, st.length / 2);
+  let f0 = 0; while (f0 < stanzas.length - 1 && adlib(stanzas[f0])) f0++;
+  let f1 = stanzas.length - 1; while (f1 > f0 && adlib(stanzas[f1])) f1--;
+  const pre = stanzas.slice(0, f0).flat(), post = stanzas.slice(f1 + 1).flat(), body = stanzas.slice(f0, f1 + 1);
+  const nLines = body.reduce((a, s) => a + s.length, 0);
+  // la intro termina en un compás corto (2/4) si hay uno al principio
+  let intro = Math.min(8, Math.max(0, meta.introBars != null ? meta.introBars : 4));
+  for (let i = b0; i < Math.min(b1, b0 + 17); i++) if (bars[i].len && bars[i].len < 1) { intro = i + 1 - b0; break; }
+  const outro = Math.min(8, 4);
   const avail = Math.max(nLines, b1 + 1 - b0 - intro - outro);
   let per = Math.max(1, Math.round(avail / nLines)); if (per > 2 && per % 2) per--; // compases por verso, par si se puede
   let b = b0;
   const sec = (name, n) => { if (n <= 0 || b > b1) return; out.push('', '[' + name + ']', toText(bars.slice(b, Math.min(b1 + 1, b + n)))); b += n; };
-  sec('Intro', intro);
+  // un bloque instrumental con frases del cantante encima (repartidas por los compases)
+  const over = (name, n, ls) => { if (n <= 0 || b > b1) return; n = Math.min(n, b1 + 1 - b); out.push('', '[' + name + ']');
+    if (!ls.length) { out.push(toText(bars.slice(b, b + n))); b += n; return; }
+    const e = b + n; ls.forEach((w, i) => { const s0 = b + Math.floor(n * i / ls.length), s1 = b + Math.floor(n * (i + 1) / ls.length); if (s1 > s0) out.push(chordOver(barTokens(bars.slice(s0, s1)), w)); out.push(w); }); b = e; };
+  over('Intro', intro, pre);
   let nV = 0, nC = 0;
-  stanzas.forEach(st => {
+  body.forEach(st => {
     const chorus = st.filter(l => cnt[normW(l)] > 1).length > st.length / 2;
     out.push('', '[' + (chorus ? 'Coro' + (++nC > 1 ? ' ' + nC : '') : 'Estrofa' + (++nV > 1 ? ' ' + nV : '')) + ']');
     st.forEach(w => { if (b > b1) { out.push(w); return; } const seg = bars.slice(b, Math.min(b1 + 1, b + per)); out.push(chordOver(barTokens(seg), w), w); b += per; });
   });
-  if (b <= b1) sec('Final', b1 + 1 - b);
+  if (b <= b1) over(post.length ? 'Montuno' : 'Final', b1 + 1 - b, post);
+  else if (post.length) out.push('', '[Montuno]', ...post);
   return { text: out.join('\n'), loose: true };
 }
-const api = { analyze, quick, buildSong, buildLoose, parseLRC, NOTES };
+// qué tan bien caen los versos de una letra sincronizada sobre la grilla de compases detectada (0 = nada, 1 = perfecto)
+function lrcFit(res, lrc) {
+  const L = parseLRC(lrc).map(x => x.t); if (L.length < 6) return 0;
+  let best = 0;
+  for (let k = 0.98; k <= 1.0201; k += 0.0025) {
+    const bl = 60 / (res.bpm * k) * res.bpb; let c = 0, s = 0;
+    for (const t of L) { const a = 2 * Math.PI * t / bl; c += Math.cos(a); s += Math.sin(a); }
+    best = Math.max(best, Math.hypot(c, s) / L.length);
+  }
+  return best;
+}
+const api = { analyze, quick, buildSong, buildLoose, parseLRC, lrcFit, NOTES };
 if (typeof module !== 'undefined') module.exports = api; else root.SkoreDetector = api;
 })(typeof self !== 'undefined' ? self : this);
-
 </script>
 <script>
 {
@@ -1676,8 +1700,12 @@ async function adFindLyrics(){
     AD.lrcList=(Array.isArray(j)?j:[]).filter(x=>x.syncedLyrics||x.plainLyrics);
   }catch(e){$('#adLrc').textContent='No pude conectarme con LRCLIB para traer la letra.';return}
   const dur=AD.res.musicEnd-AD.res.musicStart,seen={};
-  AD.lrcList=AD.lrcList.filter(x=>{const k=Math.round(x.duration);if(seen[k])return false;seen[k]=1;return true}).sort((p,q)=>Math.abs(p.duration-dur)-Math.abs(q.duration-dur));
-  const best=AD.lrcList.find(x=>x.syncedLyrics);if(best&&Math.abs(best.duration-dur)<=5)AD.lrcPick=best;
+  // duplicados: misma letra con los mismos tiempos (no alcanza con la duración: hay copias con tiempos inventados)
+  AD.lrcList=AD.lrcList.filter(x=>{const k=x.syncedLyrics?DET.parseLRC(x.syncedLyrics).slice(0,8).map(l=>l.t.toFixed(1)).join(','):'p'+Math.round(x.duration);if(seen[k])return false;seen[k]=1;return true});
+  // cuánto cierran los versos sobre los compases que escuché, y si la duración es posible (la grabación puede cortarse antes o tener fade)
+  AD.lrcList.forEach(x=>{x.fit=x.syncedLyrics?DET.lrcFit(AD.res,x.syncedLyrics):0;x.sc=x.fit-.008*Math.abs(x.duration-dur);x.ok=x.fit>=.45&&x.duration>=dur-8&&x.duration<=dur+30});
+  AD.lrcList.sort((p,q)=>(q.ok-p.ok)||(p.ok?q.sc-p.sc:Math.abs(p.duration-dur)-Math.abs(q.duration-dur)));
+  if(AD.lrcList[0]&&AD.lrcList[0].ok)AD.lrcPick=AD.lrcList[0];
   // si ninguna grabación coincide, para repartir la letra preferí la del artista que escribiste
   const nA=x=>String(x||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,'');
   if(!AD.lrcPick&&a){const mine=AD.lrcList.filter(x=>nA(x.artistName).includes(nA(a))||nA(a).includes(nA(x.artistName)));if(mine.length)AD.lrcList=[...mine,...AD.lrcList.filter(x=>!mine.includes(x))]}
@@ -1686,7 +1714,7 @@ function adLrcUI(){
   const dur=AD.res.musicEnd-AD.res.musicStart,box=$('#adLrc'),re='<button data-act="adrelrc">Buscar letra</button>';
   if(!AD.lrcList.length){if(!/Buscando|No pude|Falta el título/.test(box.textContent))box.textContent='No encontré la letra en LRCLIB: van solo los acordes. Revisá título y artista.';
     box.insertAdjacentHTML('beforeend',`<div class="row" style="margin-top:6px">${re}</div>`);return}
-  const opts=AD.lrcList.map((x,i)=>`<option value="${i}"${x===AD.lrcPick?' selected':''}>${fmtT(x.duration)} · ${esc(x.artistName||'')} · ${esc(x.albumName||'')}${Math.abs(x.duration-dur)<=5?' (coincide)':''}</option>`).join('');
+  const opts=AD.lrcList.map((x,i)=>`<option value="${i}"${x===AD.lrcPick?' selected':''}>${fmtT(x.duration)} · ${esc(x.artistName||'')} · ${esc(x.albumName||'')}${x.ok?' (coincide)':''}</option>`).join('');
   box.innerHTML=(AD.lrcPick?`<b>Letra:</b> encontré la grabación que coincide con lo que escuché (${fmtT(dur)}); cada verso va en su compás.`:`<b>Letra:</b> ninguna letra sincronizada coincide con lo que escuché (${fmtT(dur)}), es otra grabación. La reparto por partes sobre los acordes, y al tocar la voz no se mueve sola: el cantante la avanza a mano. Si sabés que es la misma grabación, elegila en la lista.`)+
     `<div class="row" style="margin-top:6px"><select id="adSel" style="flex:1 1 220px"><option value="-1"${AD.lrcPick?'':' selected'}>Repartir por partes</option>${opts}</select>${re}</div>`;
   $('#adSel').onchange=e=>{const i=+e.target.value;AD.lrcPick=i>=0&&AD.lrcList[i].syncedLyrics?AD.lrcList[i]:null;adCompose()};
