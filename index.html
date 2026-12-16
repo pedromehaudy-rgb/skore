@@ -536,7 +536,7 @@ function beatTrack(onset, fps, bpmHint) {
     const a = ac[bl - 1], b = ac[bl], c = ac[bl + 1], den = a - 2 * b + c;
     period = bl + (den ? 0.5 * (a - c) / den : 0);
   }
-  const score = new Float32Array(n), back = new Int32Array(n).fill(-1), alpha = 100;
+  const score = new Float32Array(n), back = new Int32Array(n).fill(-1), alpha = 400; // pulso firme: en tropical la güira y los contratiempos lo tironean
   for (let i = 0; i < n; i++) {
     let best = 0, bi = -1;
     const a = Math.round(i - 2 * period), b = Math.round(i - period / 2);
