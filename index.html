@@ -1346,6 +1346,13 @@ function buildEvents(){
   const lines=[];ev.forEach((v,k)=>{const L=lines[lines.length-1];if(L&&L.si===v.si&&L.li===v.li){L.evs.push(k)}else lines.push({si:v.si,li:v.li,k0:k,evs:[k],t:v.t})});
   lines.forEach(L=>{L.text=L.evs.map(k=>ev[k].w).join('').trim();L.end=ev[L.evs[L.evs.length-1]].t+ev[L.evs[L.evs.length-1]].b});
   ev.forEach((v,k)=>{v.line=lines.findIndex(L=>L.evs.includes(k))});
+  // dónde empieza cada compás (para el clic): un acorde de compás entero que arranca a mitad de compás cierra un compás corto (2/4)
+  const bars=[];let bp=0;const eps=1e-6;
+  ev.forEach(v=>{if(bp>eps&&v.b>=nb-eps)bp=0;if(bp<eps)bars.push(v.t);bp+=v.b;while(bp>=nb-eps){bp-=nb;if(bp>eps)bars.push(v.t+v.b-bp)}});
+  // anacrusa: si el primer compás es corto, esos pulsos son el final de un compás (no llevan acento)
+  TL.pickup=bars.length>1&&bars[1]-bars[0]<nb-eps&&ev.length&&ev[0].b<nb-eps?bars[1]-bars[0]:0;
+  if(TL.pickup)bars.shift();
+  TL.bars=bars;
   TL.ev=ev;TL.lines=lines;TL.total=t;TL.secStart=secStart;TL.last=-1;TL.cache='';TL.pcache='';TL.kline=-2;
 }
 const lineStart=(s,l)=>{const x=TL.ev.find(v=>v.si===s&&v.li===l);return x?x.t:0};
@@ -1542,8 +1549,11 @@ function touch(){S.t=Date.now();store.set('song',S.song);broadcast(true)}
 let actx=null,clickOn=false,lastSched=-1,lastShown=null,nbShown=0;
 const beatsOf=()=>{const s=findSong(S.song);return clamp(s&&s.beats||4,1,12)};
 // cuenta antes de arrancar: 2 compases a negras
-const CI=()=>2*beatsOf();
-const ciSkip=()=>false;
+const CI=()=>2*beatsOf()-(TL.pickup&&S.off<TL.pickup?TL.pickup:0); // con anacrusa, la cuenta deja lugar a los pulsos de la anacrusa
+// pulso j desde que arrancó: en qué tiempo del compás cae (0 = el 1)
+function beatPos(j){const ci=CI(),nb=beatsOf();if(j<ci)return j%nb;const e=j-ci+S.off;
+  if(TL.pickup&&e<TL.pickup)return nb-TL.pickup+Math.floor(e);
+  const B=TL.bars||[];let lo=0;for(let i=0;i<B.length&&B[i]<=e+1e-6;i++)lo=B[i];return Math.round(e-lo)%nb}
 let clkOff=null;
 const resetMetro=()=>{lastSched=-1;lastShown=null;clkOff=null};
 function schedClicks(){
@@ -1551,7 +1561,7 @@ function schedClicks(){
   const now=Date.now();
   if(clkOff==null)clkOff=actx.currentTime-now/1000;
   const bl=60000/S.bpm,nb=beatsOf(),k=Math.floor((now-S.run)/bl);
-  for(let j=Math.max(lastSched+1,k,0);;j++){const at=S.run+j*bl;if(at-now>300)break;lastSched=j;if(at<now-20||ciSkip(j,nb))continue;beep(Math.max(actx.currentTime,at/1000+clkOff),j%nb===0)}
+  for(let j=Math.max(lastSched+1,k,0);;j++){const at=S.run+j*bl;if(at-now>300)break;lastSched=j;if(at<now-20)continue;beep(Math.max(actx.currentTime,at/1000+clkOff),beatPos(j)===0)}
 }
 setInterval(schedClicks,25);
 function updateTransport(){
@@ -1566,8 +1576,8 @@ function tick(){
     const now=Date.now(),bl=60000/S.bpm,nb=beatsOf(),k=Math.floor((now-S.run)/bl);
     if(k!==lastShown){lastShown=k;
       const dots=document.querySelectorAll('#beats i'),cnt=$('#count');
-      if(!ciSkip(k,nb))dots.forEach((e,i)=>{e.className=k>=0&&i===((k%nb)+nb)%nb?'hit'+(i===0?' one':''):''});
-      if(k>=0&&k<2*nb){cnt.textContent=k%nb+1;cnt.classList.add('show')}else cnt.classList.remove('show');
+      const bpos=k>=0?beatPos(k):-1;dots.forEach((e,i)=>{e.className=i===bpos?'hit'+(i===0?' one':''):''});
+      if(k>=0&&k<CI()){cnt.textContent=k%nb+1;cnt.classList.add('show')}else cnt.classList.remove('show');
     }
   }
   if(parsed&&TL.ev.length){
