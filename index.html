@@ -1541,9 +1541,9 @@ function touch(){S.t=Date.now();store.set('song',S.song);broadcast(true)}
 /* ---------- metrónomo ---------- */
 let actx=null,clickOn=false,lastSched=-1,lastShown=null,nbShown=0;
 const beatsOf=()=>{const s=findSong(S.song);return clamp(s&&s.beats||4,1,12)};
-// cuenta antes de arrancar: 2 compases, el primero en blancas y el segundo a negras
+// cuenta antes de arrancar: 2 compases a negras
 const CI=()=>2*beatsOf();
-const ciSkip=(j,nb)=>j>=0&&j<nb&&(nb%2?j!==0:j%2!==0); // pulsos que no suenan en el compás de blancas
+const ciSkip=()=>false;
 let clkOff=null;
 const resetMetro=()=>{lastSched=-1;lastShown=null;clkOff=null};
 function schedClicks(){
@@ -1567,7 +1567,7 @@ function tick(){
     if(k!==lastShown){lastShown=k;
       const dots=document.querySelectorAll('#beats i'),cnt=$('#count');
       if(!ciSkip(k,nb))dots.forEach((e,i)=>{e.className=k>=0&&i===((k%nb)+nb)%nb?'hit'+(i===0?' one':''):''});
-      if(k>=0&&k<nb){if(!ciSkip(k,nb)){cnt.textContent=nb%2?1:k/2+1;cnt.classList.add('show')}}else if(k>=nb&&k<2*nb){cnt.textContent=k-nb+1;cnt.classList.add('show')}else cnt.classList.remove('show');
+      if(k>=0&&k<2*nb){cnt.textContent=k%nb+1;cnt.classList.add('show')}else cnt.classList.remove('show');
     }
   }
   if(parsed&&TL.ev.length){
