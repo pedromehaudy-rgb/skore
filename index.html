@@ -1774,8 +1774,15 @@ async function adFindLyrics(){
   const t=$('#adT').value.trim(),a=$('#adA').value.trim();AD.lrcList=[];AD.lrcPick=null;
   if(!t){$('#adLrc').textContent='Falta el título: escribilo arriba y tocá «Buscar letra».';return}
   $('#adLrc').textContent='Buscando la letra…';
-  try{const j=await (await fetch('https://lrclib.net/api/search?track_name='+encodeURIComponent(t)+(a?'&artist_name='+encodeURIComponent(a):''))).json();
-    AD.lrcList=(Array.isArray(j)?j:[]).filter(x=>x.syncedLyrics||x.plainLyrics);
+  // si no aparece con el título exacto, probar variantes (singular/plural, búsqueda libre, sin artista)
+  const U='https://lrclib.net/api/search?',E=encodeURIComponent,nA0=x=>String(x||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,'');
+  const alt=/s$/i.test(t)?t.replace(/e?s$/i,''):t+'s',alt2=/s$/i.test(t)?t.replace(/s$/i,''):t+'es';
+  const tries=[U+'track_name='+E(t)+(a?'&artist_name='+E(a):'')];
+  if(a)tries.push(U+'q='+E(t+' '+a),U+'track_name='+E(alt)+'&artist_name='+E(a),U+'track_name='+E(alt2)+'&artist_name='+E(a),U+'track_name='+E(t));
+  try{for(const u of tries){const j=await (await fetch(u)).json();
+      let l=(Array.isArray(j)?j:[]).filter(x=>(x.syncedLyrics||x.plainLyrics)&&x.duration>30);
+      if(a&&u!==tries[0])l=l.filter(x=>nA0(x.artistName).includes(nA0(a))||nA0(a).includes(nA0(x.artistName)));
+      if(l.length){AD.lrcList=l;break}}
   }catch(e){$('#adLrc').textContent='No pude conectarme con LRCLIB para traer la letra.';return}
   const dur=AD.res.musicEnd-AD.res.musicStart,seen={};
   // duplicados: misma letra con los mismos tiempos (no alcanza con la duración: hay copias con tiempos inventados)
