@@ -1350,7 +1350,7 @@ function buildEvents(){
 }
 const lineStart=(s,l)=>{const x=TL.ev.find(v=>v.si===s&&v.li===l);return x?x.t:0};
 const evAt=e=>{let i=0;for(let j=0;j<TL.ev.length;j++){if(TL.ev[j].t<=e+1e-6)i=j;else break}return i};
-const curBeat=()=>S.run?Math.max(0,Math.min(TL.total,(Date.now()-S.run)*S.bpm/60000-beatsOf()+S.off)):lineStart(S.pos.s,S.pos.l);
+const curBeat=()=>S.run?Math.max(0,Math.min(TL.total,(Date.now()-S.run)*S.bpm/60000-CI()+S.off)):lineStart(S.pos.s,S.pos.l);
 function karaFrame(e,i){
   const v=TL.ev[i];if(!v||!$('#kCur'))return;
   const li=v.line,L=TL.lines,nb=beatsOf();
@@ -1534,13 +1534,16 @@ function markPos(scroll){
   if(el){el.classList.add('on');if(scroll)el.scrollIntoView({block:'center',behavior:reduce?'auto':'smooth'})}
 }
 function move(d){const a=flat();if(!a.length)return;let i=a.findIndex(([s,l])=>s===S.pos.s&&l===S.pos.l);i=Math.max(0,Math.min(a.length-1,(i<0?-1:i)+d));setPos(a[i][0],a[i][1])}
-function setPos(s,l,at){S.pos={s,l};if(S.run){S.off=at!=null?at:lineStart(s,l);S.run=Date.now()-beatsOf()*60000/S.bpm;resetMetro()}touch();if(view==='sheet')markPos(true)}
+function setPos(s,l,at){S.pos={s,l};if(S.run){S.off=at!=null?at:lineStart(s,l);S.run=Date.now()-CI()*60000/S.bpm;resetMetro()}touch();if(view==='sheet')markPos(true)}
 function jumpTo(k){const v=TL.ev[k];if(v)setPos(v.si,v.li,v.t)}
 function touch(){S.t=Date.now();store.set('song',S.song);broadcast(true)}
 
 /* ---------- metrónomo ---------- */
 let actx=null,clickOn=false,lastSched=-1,lastShown=null,nbShown=0;
 const beatsOf=()=>{const s=findSong(S.song);return clamp(s&&s.beats||4,1,12)};
+// cuenta antes de arrancar: 2 compases, el primero en blancas y el segundo a negras
+const CI=()=>2*beatsOf();
+const ciSkip=(j,nb)=>j>=0&&j<nb&&(nb%2?j!==0:j%2!==0); // pulsos que no suenan en el compás de blancas
 let clkOff=null;
 const resetMetro=()=>{lastSched=-1;lastShown=null;clkOff=null};
 function schedClicks(){
@@ -1548,7 +1551,7 @@ function schedClicks(){
   const now=Date.now();
   if(clkOff==null)clkOff=actx.currentTime-now/1000;
   const bl=60000/S.bpm,nb=beatsOf(),k=Math.floor((now-S.run)/bl);
-  for(let j=Math.max(lastSched+1,k,0);;j++){const at=S.run+j*bl;if(at-now>300)break;lastSched=j;if(at<now-20)continue;beep(Math.max(actx.currentTime,at/1000+clkOff),j%nb===0)}
+  for(let j=Math.max(lastSched+1,k,0);;j++){const at=S.run+j*bl;if(at-now>300)break;lastSched=j;if(at<now-20||ciSkip(j,nb))continue;beep(Math.max(actx.currentTime,at/1000+clkOff),j%nb===0)}
 }
 setInterval(schedClicks,25);
 function updateTransport(){
@@ -1563,8 +1566,8 @@ function tick(){
     const now=Date.now(),bl=60000/S.bpm,nb=beatsOf(),k=Math.floor((now-S.run)/bl);
     if(k!==lastShown){lastShown=k;
       const dots=document.querySelectorAll('#beats i'),cnt=$('#count');
-      dots.forEach((e,i)=>{e.className=k>=0&&i===((k%nb)+nb)%nb?'hit'+(i===0?' one':''):''});
-      if(k>=0&&k<nb){cnt.textContent=k+1;cnt.classList.add('show')}else cnt.classList.remove('show');
+      if(!ciSkip(k,nb))dots.forEach((e,i)=>{e.className=k>=0&&i===((k%nb)+nb)%nb?'hit'+(i===0?' one':''):''});
+      if(k>=0&&k<nb){if(!ciSkip(k,nb)){cnt.textContent=nb%2?1:k/2+1;cnt.classList.add('show')}}else if(k>=nb&&k<2*nb){cnt.textContent=k-nb+1;cnt.classList.add('show')}else cnt.classList.remove('show');
     }
   }
   if(parsed&&TL.ev.length){
@@ -2000,10 +2003,10 @@ function act(a,el){
     case'tr-':case'tr+':{let t=S.tr+(a==='tr+'?1:-1);if(t>11)t-=12;if(t<-11)t+=12;S.tr=t;touch();render();break}
     case'capo-':case'capo+':capo=clamp(capo+(a==='capo+'?1:-1),0,9);store.set('capo',capo);render();break;
     case'fs-':case'fs+':fs=clamp(fs+(a==='fs+'?2:-2),14,34);store.set('fs',fs);document.documentElement.style.setProperty('--fs',fs+'px');break;
-    case'bpm-':case'bpm+':{const e=S.run?Math.floor(curBeat()):0;S.bpm=clamp(S.bpm+(a==='bpm+'?1:-1),30,260);store.set('bpm.'+S.song,S.bpm);if(S.run){S.off=e;S.run=Date.now()-beatsOf()*60000/S.bpm}resetMetro();touch();updateTransport();if(!S.run)render();break}
+    case'bpm-':case'bpm+':{const e=S.run?Math.floor(curBeat()):0;S.bpm=clamp(S.bpm+(a==='bpm+'?1:-1),30,260);store.set('bpm.'+S.song,S.bpm);if(S.run){S.off=e;S.run=Date.now()-CI()*60000/S.bpm}resetMetro();touch();updateTransport();if(!S.run)render();break}
     case'tap':{const n=Date.now();taps=taps.filter(t=>n-t<2200).slice(-7);taps.push(n);
       if(taps.length>=3){const iv=(taps[taps.length-1]-taps[0])/(taps.length-1),e=S.run?Math.floor(curBeat()):0;
-        S.bpm=clamp(Math.round(60000/iv),30,260);store.set('bpm.'+S.song,S.bpm);if(S.run){S.off=e;S.run=Date.now()-beatsOf()*60000/S.bpm}resetMetro();touch();updateTransport();if(!S.run)render()}
+        S.bpm=clamp(Math.round(60000/iv),30,260);store.set('bpm.'+S.song,S.bpm);if(S.run){S.off=e;S.run=Date.now()-CI()*60000/S.bpm}resetMetro();touch();updateTransport();if(!S.run)render()}
       $('#tapLbl').textContent=taps.length<3?'tap '+'•'.repeat(taps.length):'bpm · tap';break}
     case'play':if(S.run)S.run=0;else{S.off=lineStart(S.pos.s,S.pos.l);S.run=Date.now()+700}resetMetro();touch();updateTransport();break;
     case'view':view=el.dataset.v||(view==='tl'?'sheet':'tl');store.set('view',view);render();if(view==='sheet')markPos(true);break;
