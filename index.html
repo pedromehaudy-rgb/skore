@@ -1293,7 +1293,8 @@ let dbSongs=[],localSongs=store.get('songs',[]);
 if(!Array.isArray(localSongs))localSongs=[];
 const userSongs=()=>[...dbSongs,...localSongs];
 const overrideOf=id=>userSongs().filter(s=>s.of===id).sort((a,b)=>(+b.at||0)-(+a.at||0))[0];
-const allSongs=()=>[...BUILT,...userSongs()].filter(s=>!(s.builtin&&overrideOf(s.id)));
+const hiddenEx=()=>store.get('hiddenEx',[]);
+const allSongs=()=>[...BUILT,...userSongs()].filter(s=>!(s.builtin&&(overrideOf(s.id)||hiddenEx().includes(s.id))));
 const rawSongs=()=>[...BUILT,...userSongs()];
 const findSong=id=>{const s=rawSongs().find(x=>x.id===id);return s&&s.builtin&&overrideOf(s.id)||s};
 
@@ -1621,7 +1622,7 @@ async function rate(n){
 function renderLib(){
   const q=$('#q').value.trim().toLowerCase();
   const list=sortedSongs(allSongs().filter(s=>!q||(String(s.title)+' '+String(s.artist||'')).toLowerCase().includes(q)));
-  $('#libList').innerHTML=list.length?list.map(({s,ver})=>`<div class="item"><button class="t" data-act="open" data-id="${esc(s.id)}"><b>${esc(s.title||'Sin título')}${ver?`<span class="vtag">versión ${ver}</span>`:''}</b><small>${esc([s.builtin?(s.artist||'Ejemplo'):s.artist,starTxt(s),s.id.startsWith('lc-')?'solo en este dispositivo':''].filter(Boolean).join(' · ')||'—')}</small></button><button data-act="edit" data-id="${esc(s.id)}">${s.builtin?'Copiar':'Editar'}</button>${s.builtin?'':`<button class="delb" data-act="ldel" data-id="${esc(s.id)}" aria-label="Borrar ${esc(s.title||'canción')}" title="Borrar"><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true" fill="currentColor"><path d="M7 2h6l1 2h4v2H2V4h4zM4 7h12l-1 11H5z"/></svg></button>`}</div>`).join(''):`<p class="empty">No hay canciones que coincidan.</p>`;
+  $('#libList').innerHTML=list.length?list.map(({s,ver})=>`<div class="item"><button class="t" data-act="open" data-id="${esc(s.id)}"><b>${esc(s.title||'Sin título')}${ver?`<span class="vtag">versión ${ver}</span>`:''}</b><small>${esc([s.builtin?(s.artist||'Ejemplo'):s.artist,starTxt(s),s.id.startsWith('lc-')?'solo en este dispositivo':''].filter(Boolean).join(' · ')||'—')}</small></button><button data-act="edit" data-id="${esc(s.id)}">${s.builtin?'Copiar':'Editar'}</button>${`<button class="delb" data-act="ldel" data-id="${esc(s.id)}" aria-label="Borrar ${esc(s.title||'canción')}" title="Borrar"><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true" fill="currentColor"><path d="M7 2h6l1 2h4v2H2V4h4zM4 7h12l-1 11H5z"/></svg></button>`}</div>`).join(''):`<p class="empty">No hay canciones que coincidan.</p>`;
   if(!dbNS)$('#libNote').textContent='Conectando con la biblioteca compartida…';
   else if(!dbLoaded)$('#libNote').textContent='Cargando la biblioteca compartida…';
   else $('#libNote').textContent=`${dbSongs.length} ${dbSongs.length===1?'canción compartida':'canciones compartidas'} con tus amigos.`;
@@ -1634,7 +1635,7 @@ function renderHome(){
   if(cur)$('#hrTitle').textContent=cur.title||'Sin título';
   const q=$('#hq').value.trim().toLowerCase();
   const list=sortedSongs(allSongs().filter(s=>!q||(String(s.title)+' '+String(s.artist||'')).toLowerCase().includes(q)));
-  $('#homeList').innerHTML=list.length?list.map(({s,ver})=>`<div class="hitem"><button class="t" data-act="open" data-id="${esc(s.id)}"><span class="kb">${esc(keyOf(s))}</span><span><b>${esc(s.title||'Sin título')}${ver?`<span class="vtag">versión ${ver}</span>`:''}</b><small>${esc([s.artist,clamp(store.get('bpm.'+s.id,s.bpm||90),30,260)+' bpm',starTxt(s),s.id.startsWith('lc-')?'solo en este dispositivo':''].filter(Boolean).join(' · '))}</small></span></button><button data-act="edit" data-id="${esc(s.id)}">${s.builtin?'Copiar':'Editar'}</button>${s.builtin?'':`<button class="delb" data-act="ldel" data-id="${esc(s.id)}" aria-label="Borrar ${esc(s.title||'canción')}" title="Borrar"><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true" fill="currentColor"><path d="M7 2h6l1 2h4v2H2V4h4zM4 7h12l-1 11H5z"/></svg></button>`}</div>`).join(''):`<p class="empty">No hay canciones que coincidan.</p>`;
+  $('#homeList').innerHTML=list.length?list.map(({s,ver})=>`<div class="hitem"><button class="t" data-act="open" data-id="${esc(s.id)}"><span class="kb">${esc(keyOf(s))}</span><span><b>${esc(s.title||'Sin título')}${ver?`<span class="vtag">versión ${ver}</span>`:''}</b><small>${esc([s.artist,clamp(store.get('bpm.'+s.id,s.bpm||90),30,260)+' bpm',starTxt(s),s.id.startsWith('lc-')?'solo en este dispositivo':''].filter(Boolean).join(' · '))}</small></span></button><button data-act="edit" data-id="${esc(s.id)}">${s.builtin?'Copiar':'Editar'}</button>${`<button class="delb" data-act="ldel" data-id="${esc(s.id)}" aria-label="Borrar ${esc(s.title||'canción')}" title="Borrar"><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true" fill="currentColor"><path d="M7 2h6l1 2h4v2H2V4h4zM4 7h12l-1 11H5z"/></svg></button>`}</div>`).join(''):`<p class="empty">No hay canciones que coincidan.</p>`;
   $('#homeNote').textContent=$('#libNote').textContent;
 }
 const showHome=v=>{$('#home').hidden=!v;if(v){$('#homeMain').hidden=false;$('#homeSongs').hidden=true;renderHome()}};
@@ -1696,13 +1697,14 @@ async function saveSong(e){
 const vc=()=>{for(const k in vcache)delete vcache[k]};
 // borrar desde la lista: primer toque arma, segundo borra
 async function listDel(el){
-  const s=findSong(el.dataset.id);if(!s||s.builtin)return;
+  const s=findSong(el.dataset.id);if(!s)return;
   if(!el.classList.contains('armed')){document.querySelectorAll('.delb.armed').forEach(b=>{b.classList.remove('armed');b.innerHTML=b.dataset.ico});el.dataset.ico=el.innerHTML;el.classList.add('armed');el.textContent='¿Borrar?';setTimeout(()=>{if(el.isConnected&&el.classList.contains('armed')){el.classList.remove('armed');el.innerHTML=el.dataset.ico}},4000);return}
-  try{if(s.id.startsWith('db-'))await dbNS.doc('songs/'+s.k).delete();
+  try{if(s.builtin)store.set('hiddenEx',[...hiddenEx(),s.id]); // ejemplo: se oculta en este dispositivo
+    else if(s.id.startsWith('db-'))await dbNS.doc('songs/'+s.k).delete();
     else{localSongs=localSongs.filter(x=>x.id!==s.id);store.set('songs',localSongs)}
     dbSongs=dbSongs.filter(x=>x.id!==s.id);
   }catch(err){el.textContent='No se pudo';return}
-  if(S.song===s.id){S.song='ej-1';S.tr=0;S.pos={s:0,l:0};S.run=0;touch()}renderLib();render();
+  if(S.song===s.id){S.song=(allSongs()[0]||{id:'ej-1'}).id;S.tr=0;S.pos={s:0,l:0};S.run=0;touch()}renderLib();render();
 }
 async function delSong(){
   const d=$('#edDel');if(!editing)return;
