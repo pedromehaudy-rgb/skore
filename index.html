@@ -821,7 +821,21 @@ function buildSong(res, lrc, meta = {}) {
   let b0 = bars.findIndex(b => b.t >= res.musicStart - bl * 0.3 && b.chords[b.chords.length - 1] !== 'N'); if (b0 < 0) b0 = 0;
   let b1 = bars.length - 1; while (b1 > b0 && ((bars[b1].chords.length === 1 && bars[b1].chords[0] === 'N') || (res.musicEnd && bars[b1].t >= res.musicEnd - bl * 0.25))) b1--;
   if (!lines.length) { out.push('', '[Acordes]', toText(bars.slice(b0, b1 + 1))); return { text: out.join('\n'), matched: 0 }; }
-  const off = (meta.offset != null ? meta.offset : res.musicStart);
+  let off = (meta.offset != null ? meta.offset : res.musicStart);
+  // dónde arranca el tema lo estimamos por el volumen y puede errar un compás (intro suave, fade-in):
+  // probamos correr la letra ±1-2 compases y nos quedamos con lo que mejor cierra con la armonía
+  // (los versos suelen arrancar con cambio de acorde, y un verso que se repite lleva los mismos acordes)
+  if (meta.offset == null && lines.length >= 6) {
+    const bOf = t => { let k = 0; for (let i = 0; i < bars.length; i++) if (bars[i].t <= t + bl * 0.5) k = i; return k; };
+    const sc = o => { let v = 0; const grp = {};
+      lines.forEach(x => { const b = bOf(o + x.t); if (b <= b0 || b > b1) return; const f = bars[b].chords[0], pv = bars[b - 1].chords[bars[b - 1].chords.length - 1];
+        if (f !== pv) v++; const n = normW(x.w); (grp[n] = grp[n] || []).push(f + (bars[b + 1] ? '>' + bars[b + 1].chords[0] : '')); });
+      for (const n in grp) { const a = grp[n]; if (a.length < 2) continue; const c = {}; a.forEach(z => c[z] = (c[z] || 0) + 1); v += Math.max(...Object.values(c)) - 1; }
+      return v; };
+    const base = sc(off); let best = off, bs = base;
+    for (const k of [-2, -1, 1, 2]) { const o = off + k * bl, v = sc(o); if (v > bs + Math.max(2, base * 0.15)) { bs = v; best = o; } }
+    off = best;
+  }
   // compás donde arranca cada verso
   const barOf = t => { let k = 0; for (let i = 0; i < bars.length; i++) if (bars[i].t <= t + bl * 0.5) k = i; return k; }; // si el verso arranca en la 2ª mitad del compás, es anacrusa del siguiente
   const L = lines.map(x => ({ ...x, b: Math.max(b0, Math.min(b1, barOf(off + x.t))) }));
