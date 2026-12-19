@@ -1779,7 +1779,7 @@ async function adStop(quiet){
   const got=x.length/xsr;
   $('#adDiag').textContent=`Escuché ${fmtT(wall)} y analicé ${fmtT(got)}.`+(got<wall*0.97?' Se perdió parte del audio: el tempo puede salir corrido.':'');
   // solo para afinar el detector: aparece si la dirección tiene ?afinar
-  AD.blob=new Blob(AD.parts,{type:AD.parts[0].type});$('#adAud').hidden=!/[?&]afinar/.test(location.search);
+  AD.blob=new Blob(AD.parts,{type:AD.parts[0].type});if(/[?&]afinar/.test(location.search))store.set('afinar',1);$('#adAud').hidden=!store.get('afinar',0);
   AD.last={x,sr:xsr};AD.bpm=null;AD.lrcList=[];AD.lrcPick=null;adRun();
 }
 function adRun(){
