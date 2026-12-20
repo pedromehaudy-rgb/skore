@@ -362,6 +362,7 @@ C*2   D   Em*0.5
   <h2>Agregar canción</h2>
   <p class="status" style="margin-top:0">Poné el tema a sonar y Skore saca solo el tempo, el tono, los acordes compás por compás y la letra.</p>
   <div class="grid2"><div><label for="adT">Título</label><input id="adT" autocomplete="off"></div><div><label for="adA">Artista</label><input id="adA" autocomplete="off"></div></div>
+  <p class="status" id="adVer" hidden></p>
   <div class="row" style="margin-top:12px">
     <button class="primary" data-act="adtab" id="adTab">Escuchar otra pestaña</button>
     <button data-act="admic" id="adMic">Escuchar por micrófono</button>
@@ -1795,7 +1796,22 @@ const AD={ctx:null,stream:null,node:null,src:null,rec:null,parts:[],chunks:[],to
 const fmtT=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
 function openAdd(){if(AD.ctx)adStop(true);$('#adErr').textContent='';$('#adLive').hidden=true;$('#adRes').hidden=true;$('#adStop').hidden=true;$('#adTab').hidden=$('#adMic').hidden=false;
   const q=($('#hq')&&$('#hq').value.trim())||$('#q').value.trim();if(q&&!$('#adT').value)$('#adT').value=q;
-  show('#ovAdd');setTimeout(()=>$('#adT').focus(),50)}
+  show('#ovAdd');setTimeout(()=>$('#adT').focus(),50);adHint()}
+// antes de escuchar: qué versión poner para que la letra caiga sola (la que tiene letra sincronizada en LRCLIB)
+let adHintT=0,adHintQ='';
+function adHint(){clearTimeout(adHintT);adHintT=setTimeout(async()=>{
+  const t=$('#adT').value.trim(),a=$('#adA').value.trim(),el=$('#adVer'),q=t+'|'+a;if(q===adHintQ)return;adHintQ=q;
+  if(!t||!a){el.hidden=true;return}
+  const nA=x=>String(x||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,''),E=encodeURIComponent;
+  let l=[];try{for(const u of['https://lrclib.net/api/search?track_name='+E(t)+'&artist_name='+E(a),'https://lrclib.net/api/search?q='+E(t+' '+a)]){
+    const j=await (await fetch(u)).json();l=(Array.isArray(j)?j:[]).filter(x=>x.syncedLyrics&&x.duration>60&&(nA(x.artistName).includes(nA(a))||nA(a).includes(nA(x.artistName))));if(l.length)break}}catch(e){l=[]}
+  if(q!==adHintQ)return;
+  if(!l.length){el.hidden=true;return}
+  // agrupar por duración (±4 s): la más repetida suele ser la de estudio / video oficial
+  const g=[];l.forEach(x=>{const c=g.find(c=>Math.abs(c.d-x.duration)<=4);if(c)c.n++;else g.push({d:x.duration,n:1,alb:x.albumName||''})});
+  g.sort((p,q)=>q.n-p.n);const top=g.slice(0,2).filter((c,i)=>i===0||c.n>=2);
+  el.innerHTML='<b>Para que la letra caiga sola</b>, poné una versión que dure '+top.map(c=>'<b>'+fmtT(c.d)+'</b>').join(' o ')+' (la de estudio o el video oficial). Con un vivo u otra versión los acordes salen igual, pero la letra puede no caer en su lugar.';
+  el.hidden=false},500)}
 async function adStart(kind){
   $('#adErr').textContent='';
   if(!DET){$('#adErr').textContent='No se pudo cargar el detector.';return}
@@ -1847,6 +1863,7 @@ async function adStop(quiet){
   AD.blob=new Blob(AD.parts,{type:AD.parts[0].type});if(/[?&]afinar/.test(location.search))store.set('afinar',1);$('#adAud').hidden=!store.get('afinar',0);
   AD.last={x,sr:xsr};AD.bpm=null;AD.lrcList=[];AD.lrcPick=null;adRun();
 }
+document.addEventListener('input',e=>{if(e.target&&(e.target.id==='adT'||e.target.id==='adA'))adHint()});
 function adRun(){
   $('#adRes').hidden=false;$('#adLrc').textContent='Analizando…';
   setTimeout(async()=>{
