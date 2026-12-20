@@ -842,8 +842,10 @@ function buildSong(res, lrc, meta = {}) {
         if (f !== pv) v++; const n = normW(x.w); (grp[n] = grp[n] || []).push(f + (bars[b + 1] ? '>' + bars[b + 1].chords[0] : '')); });
       for (const n in grp) { const a = grp[n]; if (a.length < 2) continue; const c = {}; a.forEach(z => c[z] = (c[z] || 0) + 1); v += Math.max(...Object.values(c)) - 1; }
       return v; };
-    const base = sc(off); let best = off, bs = base;
-    for (const k of [-2, -1, 1, 2]) { const o = off + k * bl, v = sc(o); if (v > bs + Math.max(2, base * 0.15)) { bs = v; best = o; } }
+    const sc1 = sc; // suavizado: un verso que cae justo en la mitad del compás no debe decidir solo
+    const scS = o => sc1(o - bl / 8) + sc1(o) + sc1(o + bl / 8);
+    const base = scS(off); let best = off, bs = base;
+    for (const k of [-2, -1, 1, 2]) { const o = off + k * bl, v = scS(o); if (v > bs + Math.max(5, base * 0.1)) { bs = v; best = o; } }
     off = best;
   }
   // compás donde arranca cada verso
