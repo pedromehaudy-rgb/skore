@@ -52,6 +52,9 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .band{display:flex;align-items:center;gap:8px;margin-top:8px}.band i{flex:1;height:5px;border-radius:3px;background:var(--cel)}
 .chips{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
 .chip{border-radius:10px;padding:0;font-size:14px}
+#chips{grid-template-columns:repeat(30,minmax(0,1fr))}#chips .chip{grid-column:span 6}#chips .chip.hz{grid-column:span 10}
+#chips .chipsep{grid-column:1/-1;font-size:13px;color:var(--mute);margin:6px 0 -2px}
+.stf{color:var(--ink)}.tri{font-weight:700;color:var(--ink)!important;letter-spacing:.02em}
 .chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:700}
 .setgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:14px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:8px 10px}
@@ -340,7 +343,7 @@ label{display:block;font-size:14px;color:var(--mute);margin:12px 0 4px}
     </div>
     <label for="fX">Acordes y letra</label>
     <textarea id="fX" spellcheck="false" placeholder="Pegá acá los acordes y la letra"></textarea>
-    <div class="help">Podés pegar tal cual desde Ultimate Guitar (acordes arriba, letra abajo) o poner los acordes entre corchetes dentro de la letra. Las secciones van entre corchetes, y cada instrumento puede tener sus indicaciones (guitarra, bajo, piano, voz, ukelele o todos). Cada acorde dura un compás; para que dure más o menos escribí <b>C*2</b> (dos compases) o <b>Em*0.5</b> (medio compás):
+    <div class="help">Podés pegar tal cual desde Ultimate Guitar (acordes arriba, letra abajo) o poner los acordes entre corchetes dentro de la letra. Las secciones van entre corchetes, y cada instrumento puede tener sus indicaciones (guitarra, bajo, piano, voz, ukelele, trompeta, trombón, saxo alto, vientos o todos). Cada acorde dura un compás; para que dure más o menos escribí <b>C*2</b> (dos compases) o <b>Em*0.5</b> (medio compás):
 <pre>[Estrofa]
 G              D/F#
 Baja la tarde por la avenida
@@ -954,8 +957,11 @@ const rid=()=>Math.random().toString(36).slice(2,10);
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /* ---------- teoría ---------- */
-const INST=[['guitarra','Guitarra'],['ukelele','Ukelele'],['bajo','Bajo'],['piano','Piano'],['voz','Voz']];
-const INAME=Object.assign(Object.fromEntries(INST),{todos:'Todos'});
+const INST=[['guitarra','Guitarra'],['ukelele','Ukelele'],['bajo','Bajo'],['piano','Piano'],['voz','Voz'],
+  ['trompeta','Trompeta'],['trombon','Trombón'],['saxsop','Saxo soprano'],['saxalto','Saxo alto'],['saxtenor','Saxo tenor'],['saxbar','Saxo barítono']];
+/* vientos: t = semitonos que se suben para escribir (Bb +2, Eb +9), clave de sol o de fa */
+const HORN={trompeta:{t:2,k:'Si♭',clef:'G'},trombon:{t:0,k:'Do',clef:'F'},saxsop:{t:2,k:'Si♭',clef:'G'},saxalto:{t:9,k:'Mi♭',clef:'G'},saxtenor:{t:2,k:'Si♭',clef:'G'},saxbar:{t:9,k:'Mi♭',clef:'G'}};
+const INAME=Object.assign(Object.fromEntries(INST),{todos:'Todos',vientos:'Vientos'});
 const SH=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'],FL=['C','Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B'];
 const PCS={C:0,D:2,E:4,F:5,G:7,A:9,B:11};
 const pcOf=n=>(PCS[n[0]]+(n[1]==='#'?1:n[1]==='b'?-1:0)+12)%12;
@@ -964,9 +970,11 @@ const FILL=/^(\||x\d+|\(x\d+\)|-+|N\.?C\.?|%|\.+)$/i;
 const DUR=/\*(\d+(?:[.,]\d+)?)$/;
 const isChord=t=>!!t&&CH.test(String(t).replace(DUR,''));
 const isChordLine=l=>{const t=l.trim().split(/\s+/).filter(Boolean);return t.length>0&&t.some(isChord)&&t.every(x=>isChord(x)||FILL.test(x))};
-const NOTE_RE=/^(guitarra|bajo|piano|teclados?|bater[ií]a|voz|ukelele|todos)\s*:\s*(.+)$/i;
+const NOTE_RE=/^(guitarra|bajo|piano|teclados?|bater[ií]a|voz|ukelele|todos|vientos|metales|trompeta|tromb[oó]n|saxo?\s*(?:soprano|alto|tenor|bar[ií]tono)|saxo?)\s*:\s*(.+)$/i;
 const isHead=l=>{const m=l.trim().match(/^\[([^\]]+)\]$/);return !!m&&!isChord(m[1].trim())};
-const normInst=s=>{s=s.toLowerCase();return s.startsWith('tecl')?'piano':s.startsWith('bat')?'bateria':s};
+const normInst=s=>{s=s.toLowerCase().replace(/\s+/g,' ');if(s.startsWith('tecl'))return 'piano';if(s.startsWith('bat'))return 'bateria';if(s.startsWith('tromb'))return 'trombon';if(s==='metales')return 'vientos';
+  if(s.startsWith('sax')){const m=s.match(/(sop|alto|tenor|bar)/);return m?{sop:'saxsop',alto:'saxalto',tenor:'saxtenor',bar:'saxbar'}[m[1]]:'vientos'}return s};
+const noteFor=(i,x)=>x===i||x==='todos'||(i==='ukelele'&&x==='guitarra')||(HORN[i]&&x==='vientos');
 
 function chordInfo(name){
   const m=String(name).match(/^([A-G][#b]?)(.*?)(?:\/([A-G][#b]?))?$/);if(!m||!isChord(name))return null;
@@ -1065,6 +1073,41 @@ function pianoSVG(ci){
   for(let o=0;o<2;o++)for(const[k,w]of[[1,0],[3,1],[6,3],[8,4],[10,5]]){const semi=o*12+k;s+=`<rect x="${(o*7+w+1)*ww+1-4}" y="1" width="8" height="${H*.6}" rx="1.5" fill="${on.has(semi)?'var(--ch)':'var(--ink)'}"/>`}
   return s+'</svg>';
 }
+/* ---------- vientos: nombre escrito, tríada deletreada y pentagrama ---------- */
+let wflats=false;
+// la fundamental escrita se elige entre sus dos nombres (F# o Gb) según el tono; solo cambia si la tríada pediría doble sostenido o doble bemol (D# mayor → Eb, Dbdim → C#dim)
+const wName=c=>{const m=String(c).match(/^([A-G][#b]?)(.*?)(?:\/([A-G][#b]?))?$/);if(!m||!isChord(c))return c;const h=HORN[inst],N=wflats?FL:SH,pc=p=>(pcOf(p)+S.tr+h.t+120)%12;
+  const cost=n=>{const t=triad(n+m[2]);return t?t.filter(x=>Math.abs(x.a)>1).length:0};
+  const r=pc(m[1]),c1=N[r],c2=(wflats?SH:FL)[r],root=c1===c2||cost(c1)<=cost(c2)?c1:c2;
+  return root+m[2]+(m[3]?'/'+N[pc(m[3])]:'')};
+const LET='CDEFGAB',ACC={'-2':'𝄫','-1':'♭','0':'','1':'♯','2':'𝄪'};
+function triad(name){
+  const ci=chordInfo(name);if(!ci)return null;
+  const m=String(name).match(/^([A-G])([#b]?)/),li=LET.indexOf(m[1]),rpc=pcOf(m[1]+m[2]);
+  const th=ci.iv.find(x=>x>=2&&x<=5)??4,fi=ci.iv.find(x=>x>=6&&x<=8)??7;
+  return [[0,0],[th,th===2?1:th===5?3:2],[fi,4]].map(([semi,st])=>{const L=(li+st)%7,a=((rpc+semi-PCS[LET[L]])%12+18)%12-6;return {L,a,st,nm:LET[L]+ACC[a]}});
+}
+function staffSVG(tr,clef){
+  if(!tr)return '';
+  const bot=clef==='F'?18:30,lo=clef==='F'?17:29,li=tr[0].L;let r=Math.floor(lo/7)*7+li;if(r<lo)r+=7;
+  const W=112,H=84,sp=8,yb=58,y=st=>yb-(st-bot)*sp/2,X=72;
+  let s=`<svg class="stf" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true">`;
+  for(let k=0;k<5;k++)s+=`<line x1="2" x2="${W-2}" y1="${yb-k*sp}" y2="${yb-k*sp}" stroke="currentColor" stroke-opacity=".55"/>`;
+  s+=clef==='F'?`<text x="4" y="${yb-sp*2.1}" font-size="36" fill="currentColor" font-family="'Noto Music','Bravura','Segoe UI Symbol','Apple Symbols',serif">𝄢</text>`
+    :`<text x="2" y="${yb+sp*.9}" font-size="44" fill="currentColor" font-family="'Noto Music','Bravura','Segoe UI Symbol','Apple Symbols',serif">𝄞</text>`;
+  const ns=tr.map(n=>({...n,step:r+n.st}));
+  const top=bot+8,led=new Set();
+  ns.forEach(n=>{for(let k=bot-2;k>=n.step;k-=2)led.add(k);for(let k=top+2;k<=n.step;k+=2)led.add(k)});
+  led.forEach(k=>{s+=`<line x1="${X-10}" x2="${X+10}" y1="${y(k)}" y2="${y(k)}" stroke="currentColor" stroke-opacity=".7"/>`});
+  let prev=null;
+  ns.forEach(n=>{n.x=prev&&n.step-prev.step===1&&prev.x===X?X+11:X;prev=n;
+    s+=`<ellipse cx="${n.x}" cy="${y(n.step)}" rx="5.6" ry="4" fill="none" stroke="currentColor" stroke-width="2" transform="rotate(-20 ${n.x} ${y(n.step)})"/>`});
+  let col=0;[...ns].reverse().forEach(n=>{if(!n.a){col=0;return}
+    s+=`<text x="${X-13-col*10}" y="${y(n.step)+5}" font-size="15" text-anchor="middle" fill="currentColor">${ACC[n.a]}</text>`;col=col?0:1});
+  return s+'</svg>';
+}
+function hornDiag(c){const w=wName(c),tr=triad(w),snd=tName(c,S.tr);if(!tr)return '';
+  return staffSVG(tr,HORN[inst].clef)+`<small class="tri">${tr.map(n=>n.nm).join(' · ')}</small>`+(w!==snd?`<small>suena ${esc(snd)}</small>`:'')}
 const bassPos=pc=>{const e=(pc-4+12)%12,a=(pc-9+12)%12;return e<=a?`cuerda Mi, traste ${e}`:`cuerda La, traste ${a}`};
 
 /* ---------- parser ---------- */
@@ -1343,11 +1386,13 @@ function songText(song){
 }
 function disp(c){if(!isChord(c))return c;const snd=tName(c,S.tr);
   if(inst==='guitarra'&&capo)return tName(c,S.tr-capo);
-  if(inst==='bajo'){const ci=chordInfo(snd);return (flats?FL:SH)[ci.b]}return snd}
+  if(inst==='bajo'){const ci=chordInfo(snd);return (flats?FL:SH)[ci.b]}
+  if(HORN[inst])return wName(c);return snd}
 function bigDiag(c){
   if(!isChord(c))return '';const snd=tName(c,S.tr),N=flats?FL:SH;
   if(inst==='guitarra'){const sh=capo?tName(c,S.tr-capo):snd;return fretSVG(voicing('guitarra',sh),6)+(capo?`<small>suena ${esc(snd)}</small>`:'')}
   if(inst==='ukelele')return fretSVG(voicing('ukelele',snd),4);
+  if(HORN[inst])return hornDiag(c);
   if(inst==='piano'){const ci=chordInfo(snd);return pianoSVG(ci)+(ci.b!==ci.r?`<small>bajo en ${N[ci.b]}</small>`:'')}
   if(inst==='bajo'){const ci=chordInfo(snd);return `<small>${esc(snd)} · ${bassPos(ci.b)}</small><small>arpegio: ${ci.iv.slice(0,4).map(v=>N[(ci.r+v)%12]).join(' ')}</small>`}
   return '';
@@ -1449,7 +1494,7 @@ function tlFrame(e,i){
     }
     $('#tlLyr').innerHTML=TL.ev.filter(x=>x.si===v.si&&x.li===v.li).map(x=>`<span class="${x===v?'on':''}">${esc(x.w)}</span>`).join('');
     if(!$('#tlLyr').textContent.trim())$('#tlLyr').innerHTML='';
-    $('#tlNotes').innerHTML=sec.notes.filter(x=>x.i===inst||x.i==='todos'||(inst==='ukelele'&&x.i==='guitarra')).map(x=>`<div class="note"><b>${esc(INAME[x.i]||x.i)}:</b> ${esc(x.t)}</div>`).join('');
+    $('#tlNotes').innerHTML=sec.notes.filter(x=>noteFor(inst,x.i)).map(x=>`<div class="note"><b>${esc(INAME[x.i]||x.i)}:</b> ${esc(x.t)}</div>`).join('');
   }
   {const st=TL.secStart[v.si],en=TL.secStart[v.si+1]??TL.total,bars=Math.max(1,Math.ceil((en-st)/nb)),bar=Math.max(1,Math.min(bars,Math.floor((e-st)/nb)+1));
     const ns=parsed.secs[v.si+1],left=Math.max(1,Math.ceil((en-e)/nb)),sec2=b=>{const t=Math.max(0,Math.round(b*60/S.bpm));return Math.floor(t/60)+':'+String(t%60).padStart(2,'0')};
@@ -1474,7 +1519,7 @@ function tlFrame(e,i){
 function render(){
   document.body.className='i-'+inst+(view==='tl'?' tlv':'');
   document.documentElement.style.setProperty('--fs',fs+'px');
-  $('#chips').innerHTML=INST.map(([k,n])=>`<button class="chip" data-act="inst" data-v="${k}" aria-pressed="${k===inst}">${n}</button>`).join('');
+  $('#chips').innerHTML=INST.map(([k,n])=>(k==='trompeta'?'<small class="chipsep">Vientos (acorde y tríada escritos para tu instrumento)</small>':'')+`<button class="chip${HORN[k]?' hz':''}" data-act="inst" data-v="${k}" aria-pressed="${k===inst}">${n}</button>`).join('');
   $('#capoGrp').hidden=inst!=='guitarra';$('#capoLbl').textContent=capo;
   const song=findSong(S.song);
   if(!song){$('#songName').textContent='Canciones';$('#keyLbl').textContent='—';
@@ -1485,9 +1530,12 @@ function render(){
   if(/^[A-G][#b]?/.test(kn)){kpc=pcOf(kn.match(/^[A-G][#b]?/)[0]);kmin=/^[A-G][#b]?m(?!aj)/.test(kn)}
   else{outer:for(const s of parsed.secs)for(const l of s.lines)for(const g of l.segs){const ci=chordInfo(g.c);if(ci){kpc=ci.r;kmin=ci.minor;break outer}}}
   let keyLbl='—';
-  if(kpc!=null){const tk=(kpc+S.tr+120)%12;flats=[5,10,3,8,1].includes(kmin?(tk+3)%12:tk);keyLbl=(flats?FL:SH)[tk]+(kmin?'m':'')}else flats=false;
+  let wKey='';
+  if(kpc!=null){const tk=(kpc+S.tr+120)%12;flats=[5,10,3,8,1].includes(kmin?(tk+3)%12:tk);keyLbl=(flats?FL:SH)[tk]+(kmin?'m':'');
+    if(HORN[inst]){const wk=(tk+HORN[inst].t)%12;wflats=[5,10,3,8,1].includes(kmin?(wk+3)%12:wk);wKey=(wflats?FL:SH)[wk]+(kmin?'m':'')}}else{flats=false;wflats=false}
+  const hornLbl=HORN[inst]&&wKey&&HORN[inst].t?'escrito en '+wKey+' ('+INAME[inst].toLowerCase()+' en '+HORN[inst].k+')':'';
   $('#keyLbl').textContent=keyLbl;
-  $('#songMeta').textContent=[song.artist,keyLbl!=='—'?keyLbl:'',timeLbl(song.beats||4),inst==='guitarra'&&capo?'capo '+capo:''].filter(Boolean).join(' · ');
+  $('#songMeta').textContent=[song.artist,keyLbl!=='—'?keyLbl:'',hornLbl&&'escrito en '+wKey,timeLbl(song.beats||4),inst==='guitarra'&&capo?'capo '+capo:''].filter(Boolean).join(' · ');
   const N=()=>flats?FL:SH;
   const shown=disp;buildEvents();
   {const sk=skipSet();$('#partsList').innerHTML=parsed.secs.map((sec,si)=>sec.lines.length?`<button data-act="part" data-si="${si}" aria-pressed="${!sk.has(si)}">${esc(sec.name||'Parte '+(si+1))}</button>`:'').join('')||'<small class="status">Esta canción no tiene partes marcadas.</small>'}
@@ -1497,6 +1545,9 @@ function render(){
   if(inst==='guitarra'||inst==='ukelele'){
     top=`<div class="strip">`+uniq.map(n=>{const shape=inst==='guitarra'?tName(n,-capo):n;const fr=voicing(inst,shape);
       return `<div class="dg"><b>${esc(shape)}</b>${fretSVG(fr,TUN[inst].length)}${inst==='guitarra'&&capo?`<small>suena ${esc(n)}</small>`:''}</div>`}).join('')+`</div>`;
+  }else if(HORN[inst]){
+    const seen=[];top=`<div class="strip">`+uniq.map(n=>{const w=wName(tName(n,-S.tr));if(seen.includes(w))return '';seen.push(w);const tr=triad(w);
+      return `<div class="dg"><b>${esc(w)}</b>${staffSVG(tr,HORN[inst].clef)}<small class="tri">${tr?tr.map(x=>x.nm).join(' · '):''}</small>${w!==n?`<small>suena ${esc(n)}</small>`:''}</div>`}).join('')+`</div>`;
   }else if(inst==='piano'){
     top=`<div class="strip">`+uniq.map(n=>{const ci=chordInfo(n);return `<div class="dg"><b>${esc(n)}</b>${pianoSVG(ci)}${ci.b!==ci.r?`<small>bajo en ${N()[ci.b]}</small>`:''}</div>`}).join('')+`</div>`;
   }else if(inst==='bajo'){
@@ -1506,7 +1557,7 @@ function render(){
   }else{
     top=`<div class="info"><div><b>${esc(keyLbl)}</b><small>tono</small></div><div><b>${S.tr>0?'+'+S.tr:S.tr}</b><small>semitonos transportados</small></div></div>`;
   }
-  const meta=[song.artist,S.bpm+' bpm',timeLbl(song.beats||4),'Tono '+keyLbl,inst==='guitarra'&&capo?'capo '+capo:''].filter(Boolean);
+  const meta=[song.artist,S.bpm+' bpm',timeLbl(song.beats||4),'Tono '+keyLbl,hornLbl,inst==='guitarra'&&capo?'capo '+capo:''].filter(Boolean);
   if(view==='tl'){const nb=beatsOf();TL.ppb=Math.round((innerWidth<600?140:190)/nb);top=''}
   let h=view==='tl'?'':`<div class="head"><h2>${esc(song.title||'Sin título')}</h2><p class="meta">${meta.map(esc).join(' · ')}</p></div>`+top;
   if(view==='tl'){
@@ -1546,7 +1597,7 @@ function render(){
   }
   parsed.secs.forEach((sec,si)=>{
     h+=`<section class="sec${skipSet().has(si)?' skipd':''}">${sec.name?`<h3>${esc(sec.name)}${skipSet().has(si)?' <small>· se saltea</small>':''}</h3>`:''}`;
-    sec.notes.filter(x=>x.i===inst||x.i==='todos'||(inst==='ukelele'&&x.i==='guitarra')).forEach(x=>{h+=`<div class="note"><b>${esc(INAME[x.i]||x.i)}:</b> ${esc(x.t)}</div>`});
+    sec.notes.filter(x=>noteFor(inst,x.i)).forEach(x=>{h+=`<div class="note"><b>${esc(INAME[x.i]||x.i)}:</b> ${esc(x.t)}</div>`});
     sec.lines.forEach((ln,li)=>{
       const at=`tabindex="0" data-s="${si}" data-l="${li}"`;
       if(ln.co&&(inst==='voz'||inst==='bateria')){h+=`<div class="ln" ${at}><span class="w ins">♪ instrumental · ${ln.segs.filter(g=>isChord(g.c)).length} acordes</span></div>`;return}
