@@ -114,6 +114,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   <div class="hrow">
     <button class="ib" data-act="lib" aria-label="Canciones"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 5h14M3 10h14M3 15h9"/></svg></button>
     <div class="ttl"><b id="songName">Canciones</b><small id="songMeta"></small></div>
+    <button class="jamed" data-act="jam" id="jamEd" hidden>Progresión</button>
     <button class="instbtn" data-act="set" id="instBtn">Guitarra<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 4l4 4 4-4"/></svg></button>
     <button class="ib" data-act="set" id="setBtn" aria-label="Ajustes"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h8M15 6h2M3 14h2M9 14h8"/><circle cx="13" cy="6" r="2"/><circle cx="7" cy="14" r="2"/></svg></button>
   </div>
@@ -245,6 +246,12 @@ body.i-voz .tly{font-size:calc(var(--fs)*1.6)}
 <div class="count" id="count"></div>
 
 <style>
+.jamed{flex:none;min-height:40px;padding:0 12px;border-radius:999px;background:#74acdf;color:#0b2545;border-color:#74acdf;font-weight:700}
+#jamP{width:100%;min-height:80px;font:600 22px/1.3 "Barlow Condensed",sans-serif;padding:10px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--ink);resize:vertical}
+.jrow{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:10px 0}.jrow>label{display:flex;flex-direction:column;gap:4px;margin:0}
+#jamBpm{width:90px}#jamLat{width:100%}
+.jex{display:flex;flex-wrap:wrap;gap:6px}.jex button{min-height:40px;padding:0 12px;font-size:15px}
+.jpend{background:#f2a90029;border-radius:10px;padding:8px 12px;font-size:14px}
 .ov{position:fixed;inset:0;z-index:10;background:rgba(0,0,0,.45);display:none;align-items:flex-end;justify-content:center}
 .ov.show{display:flex}
 .sheet{background:var(--bg);width:min(720px,100%);max-height:90vh;overflow:auto;border-radius:18px 18px 0 0;padding:18px max(4vw,16px) 26px}
@@ -288,7 +295,7 @@ label{display:block;font-size:14px;color:var(--mute);margin:12px 0 4px}
     <div class="band" aria-hidden="true"><i></i><svg width="24" height="24" viewBox="0 0 26 26"><g stroke="#f2a900" stroke-width="2" stroke-linecap="round"><path d="M13 1v4M13 21v4M1 13h4M21 13h4M4.5 4.5l2.8 2.8M18.7 18.7l2.8 2.8M4.5 21.5l2.8-2.8M18.7 7.3l2.8-2.8"/></g><circle cx="13" cy="13" r="5.5" fill="#f2a900"/></svg><i></i></div>
     <div id="homeMain" class="hmain">
       <button class="tile big" data-act="songs"><svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg><b>Buscar canciones</b><small>Tu biblioteca, con cada tema adaptado a tu instrumento.</small></button>
-      <button class="tile big alt" data-act="zap" id="zapBtn"><svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 18V8M9 18V4M14 18v-7M19 18V6"/></svg><b>Modo zapada</b><small id="zapSub">Una progresión, un tempo y a tocar, con el clic compartido. Muy pronto.</small></button>
+      <button class="tile big alt" data-act="jam" id="jamBtn"><svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 18V8M9 18V4M14 18v-7M19 18V6"/></svg><b>Jam</b><small>Una progresión y un tempo, en loop, con el clic compartido en la sala.</small></button>
       <button class="tile" data-act="list"><svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h9M4 18h9M17 12v8M13.5 16h7"/></svg><b>Lista</b><small class="qsum">Armá el orden de los temas. En una sala, todos pueden sumar canciones.</small></button>
       <button class="tile" data-act="tuner"><svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 17a9 9 0 0 1 18 0"/><path d="M12 17l4-6"/></svg><b>Afinador</b></button>
       <div class="hfoot"><button class="link" data-act="resume" id="hResume">Seguir con <b id="hrTitle">—</b></button></div>
@@ -425,6 +432,27 @@ C*2   D   Em*0.5
   <p class="status" id="qMsg" role="status"></p>
   <h3>Listas guardadas</h3>
   <div id="qSaved"></div>
+</div></div>
+
+<div class="ov" id="ovJam"><div class="sheet" role="dialog" aria-label="Jam">
+  <button class="x" data-act="close">Cerrar</button>
+  <h2>Jam</h2>
+  <p class="help" style="margin-top:0">Escribí la progresión y la app la repite en loop. Cada uno la ve en su instrumento y, en una sala, todos escuchan el mismo clic.</p>
+  <label for="jamP">Progresión</label>
+  <textarea id="jamP" spellcheck="false" autocapitalize="off" autocomplete="off">Am F C G</textarea>
+  <p class="help">Igual que en las canciones: <b>C*2</b> son dos compases y <b>Em*0.5</b> medio; sin nada, un compás. Separá con espacios o con barras.</p>
+  <label>Ejemplos</label>
+  <div class="jex" id="jamEx"></div>
+  <div class="jrow">
+    <label>Compás<select id="jamM"><option value="4">4/4</option><option value="3">3/4</option><option value="2">2/4</option><option value="6">6/8</option><option value="12">12/8</option></select></label>
+    <label>Tempo (bpm)<input id="jamBpm" type="number" min="30" max="260" inputmode="numeric" value="96"></label>
+  </div>
+  <label for="jamLat">Ajuste de auriculares: <b id="jamLatV">0</b> ms</label>
+  <input id="jamLat" type="range" min="0" max="300" step="5" value="0">
+  <p class="help">Los auriculares Bluetooth atrasan el clic entre 150 y 250 ms: subilo hasta que tu clic caiga junto con el de los demás. Con cable, dejalo en 0. Es de este dispositivo y vale para todas las canciones.</p>
+  <p class="jpend" id="jamPend" hidden></p>
+  <p class="status" id="jamMsg"></p>
+  <button class="primary" data-act="jamgo" id="jamGo">▶ Tocar en loop</button>
 </div></div>
 
 <div class="ov" id="ovRoom"><div class="sheet" role="dialog" aria-label="Tocar juntos">
@@ -1423,7 +1451,18 @@ const overrideOf=id=>userSongs().filter(s=>s.of===id).sort((a,b)=>(+b.at||0)-(+a
 const hiddenEx=()=>store.get('hiddenEx',[]);
 const allSongs=()=>[...BUILT,...userSongs()].filter(s=>!(s.builtin&&(overrideOf(s.id)||hiddenEx().includes(s.id))));
 const rawSongs=()=>[...BUILT,...userSongs()];
-const findSong=id=>{const s=rawSongs().find(x=>x.id===id);return s&&s.builtin&&overrideOf(s.id)||s};
+/* ---------- jam ----------
+   Una progresión que se repite en loop. Es una canción más (id "jam") que no está en la biblioteca:
+   en una sala viaja con el estado (packS.jam), así todos la tocan igual y con el mismo clic.
+   El texto repite la progresión varias veces para que la línea de tiempo muestre lo que viene;
+   la posición vuelve a empezar cada TL.loop pulsos (una vuelta). */
+const JAMEX=[['Pop I–V–vi–IV','C G Am F',4,100],['Cadencia andaluza','Am G F E',4,96],['Blues en A','A7*4 D7*2 A7*2 E7 D7 A7 E7',4,110],['ii–V–I','Dm7 G7 Cmaj7*2',4,120],['ii–V–i menor','Dm7b5 G7 Cm7*2',4,130],['Vals','C*2 G7*4 C*2',3,150],['Chacarera','Am E7 Am*2',6,200],['Rock i–bVII–bVI','Em D C*2',4,126]];
+const jamOk=j=>j&&typeof j==='object'&&typeof j.p==='string'&&j.p.trim()!=='';
+let JAM=store.get('jam',null);if(!jamOk(JAM))JAM={p:'Am F C G',b:4};
+const jamTok=p=>String(p).slice(0,600).split(/[\s|]+/).filter(t=>/^[A-G][#b]?[^*\s]*(\*\d*\.?\d+)?$/.test(t)).slice(0,64);
+function jamSong(){const t=jamTok(JAM.p),bars=t.reduce((a,x)=>a+(parseFloat(x.split('*')[1])||1),0)||1,k=Math.max(3,Math.ceil(12/bars));
+  return {id:'jam',title:'Jam',artist:'',beats:clamp(+JAM.b||4,1,12),bpm:96,jam:k,text:'[Jam]\n'+Array(k).fill(t.join(' ')||'C').join('\n')}}
+const findSong=id=>{if(id==='jam')return jamSong();const s=rawSongs().find(x=>x.id===id);return s&&s.builtin&&overrideOf(s.id)||s};
 
 const S={song:store.get('song','ej-1'),tr:0,pos:{s:0,l:0},bpm:92,run:0,off:0,t:0,skip:[],qi:'',qo:0};
 S.skip=store.get('skip.'+S.song,[]);
@@ -1489,11 +1528,13 @@ function buildEvents(){
   TL.pickup=bars.length>1&&bars[1]-bars[0]<nb-eps&&ev.length&&ev[0].b<nb-eps?bars[1]-bars[0]:0;
   if(TL.pickup)bars.shift();
   TL.bars=bars;
+  {const so=findSong(S.song);TL.loop=so&&so.jam&&t>0?t/so.jam:0}
   TL.ev=ev;TL.lines=lines;TL.total=t;TL.secStart=secStart;TL.last=-1;TL.cache='';TL.pcache='';TL.kline=-2;
 }
 const lineStart=(s,l)=>{const x=TL.ev.find(v=>v.si===s&&v.li===l);return x?x.t:0};
 const evAt=e=>{let i=0;for(let j=0;j<TL.ev.length;j++){if(TL.ev[j].t<=e+1e-6)i=j;else break}return i};
-const curBeat=()=>S.run?Math.max(0,Math.min(TL.total,(Date.now()-S.run)*S.bpm/60000-CI()+S.off)):lineStart(S.pos.s,S.pos.l);
+const rawBeat=()=>(Date.now()-S.run)*S.bpm/60000-CI()+S.off;
+const curBeat=()=>{if(!S.run)return lineStart(S.pos.s,S.pos.l);const e=rawBeat();if(TL.loop&&e>0)return e%TL.loop;return Math.max(0,Math.min(TL.total,e))};
 function karaFrame(e,i){
   const v=TL.ev[i];if(!v||!$('#kCur'))return;
   const li=v.line,L=TL.lines,nb=beatsOf();
@@ -1565,10 +1606,15 @@ function tlFrame(e,i){
   }
   {const st=TL.secStart[v.si],en=TL.secStart[v.si+1]??TL.total,bars=Math.max(1,Math.ceil((en-st)/nb)),bar=Math.max(1,Math.min(bars,Math.floor((e-st)/nb)+1));
     const ns=parsed.secs[v.si+1],left=Math.max(1,Math.ceil((en-e)/nb)),sec2=b=>{const t=Math.max(0,Math.round(b*60/S.bpm));return Math.floor(t/60)+':'+String(t%60).padStart(2,'0')};
-    const g=document.querySelector('#pgs i.on');if(g)g.style.setProperty('--p',(Math.max(0,Math.min(1,(e-st)/Math.max(.001,en-st)))*100).toFixed(1)+'%');
+    const g=document.querySelector('#pgs i.on');if(g)g.style.setProperty('--p',(Math.max(0,Math.min(1,TL.loop?e/TL.loop:(e-st)/Math.max(.001,en-st)))*100).toFixed(1)+'%');
     const ib=nx?Math.max(1,Math.ceil(nx.t-e-1e-6)):0;
-    const key2=bar+'|'+left+'|'+ib+'|'+sec2(e);
+    const lp=TL.loop,jb=lp?Math.max(1,Math.round(lp/nb)):0,jbar=lp?Math.min(jb,Math.floor(e/nb)+1):0,vu=lp&&S.run?Math.max(1,Math.floor(rawBeat()/lp)+1):1;
+    const key2=bar+'|'+left+'|'+ib+'|'+sec2(e)+'|'+vu;
     if(key2!==TL.pcache){TL.pcache=key2;
+      if(lp){$('#pgBar').textContent=`compás ${jbar} de ${jb}`;$('#pgTime').textContent='vuelta '+vu;
+        $('#tlIn').textContent=nx?(ib>=nb*2?`en ${Math.round(ib/nb)} compases`:`en ${ib} ${ib===1?'tiempo':'tiempos'}`):'';
+        $('#tlNp').innerHTML=`<span>Loop de ${jb} ${jb===1?'compás':'compases'}</span><span>vuelve al principio en ${jb-jbar+1} ${jb-jbar+1===1?'compás':'compases'}</span>`;
+        return}
       $('#pgBar').textContent=`compás ${bar} de ${bars}`;$('#pgTime').textContent=sec2(e)+' / '+sec2(TL.total);
       $('#tlIn').textContent=nx?(ib>=nb*2?`en ${Math.round(ib/nb)} compases`:`en ${ib} ${ib===1?'tiempo':'tiempos'}`):'';
       $('#tlNp').innerHTML=ns?`<span>Próxima parte: <b>${esc(ns.name||'sigue')}</b></span><span>en ${left} ${left===1?'compás':'compases'}</span>`:'<span>Última parte</span>';
@@ -1591,6 +1637,7 @@ function render(){
   const song=findSong(S.song);
   if(!song){$('#songName').textContent='Canciones';$('#keyLbl').textContent='—';
     $('#chart').innerHTML=`<p class="empty">${S.song.startsWith('db-')&&!dbLoaded?'Buscando la canción en la biblioteca…':'Esta canción no está en tu biblioteca. Abrí la lista de canciones para elegir otra.'}</p>`;updateTransport();return}
+  $('#jamEd').hidden=song.id!=='jam';
   parsed=parse(songText(song));
   $('#songName').textContent=song.title||'Sin título';$('#instBtn').firstChild.textContent=INAME[inst];
   let kpc=null,kmin=false;const kn=String(parsed.meta.key||song.key||'').trim();
@@ -1694,17 +1741,17 @@ const beatsOf=()=>{const s=findSong(S.song);return clamp(s&&s.beats||4,1,12)};
 // cuenta antes de arrancar: 2 compases a negras
 const CI=()=>2*beatsOf()-(TL.pickup&&S.off<TL.pickup?TL.pickup:0); // con anacrusa, la cuenta deja lugar a los pulsos de la anacrusa
 // pulso j desde que arrancó: en qué tiempo del compás cae (0 = el 1)
-function beatPos(j){const ci=CI(),nb=beatsOf();if(j<ci)return j%nb;const e=j-ci+S.off;
+function beatPos(j){const ci=CI(),nb=beatsOf();if(j<ci)return j%nb;let e=j-ci+S.off;if(TL.loop)e%=TL.loop;
   if(TL.pickup&&e<TL.pickup)return nb-TL.pickup+Math.floor(e);
   const B=TL.bars||[];let lo=0;for(let i=0;i<B.length&&B[i]<=e+1e-6;i++)lo=B[i];return Math.round(e-lo)%nb}
-let clkOff=null;
+let clkOff=null,latMs=clamp(+store.get('lat',0)||0,0,300);
 const resetMetro=()=>{lastSched=-1;lastShown=null;clkOff=null};
 function schedClicks(){
   if(!S.run||!clickOn||!actx)return;
   const now=Date.now();
   if(clkOff==null)clkOff=actx.currentTime-now/1000;
   const bl=60000/S.bpm,nb=beatsOf(),k=Math.floor((now-S.run)/bl);
-  for(let j=Math.max(lastSched+1,k,0);;j++){const at=S.run+j*bl;if(at-now>300)break;lastSched=j;if(at<now-20)continue;beep(Math.max(actx.currentTime,at/1000+clkOff),beatPos(j)===0)}
+  for(let j=Math.max(lastSched+1,k,0);;j++){const at=S.run+j*bl-latMs;if(at-now>300)break;lastSched=j;if(at<now-20)continue;beep(Math.max(actx.currentTime,at/1000+clkOff),beatPos(j)===0)}
 }
 setInterval(schedClicks,25);
 function updateTransport(){
@@ -2110,7 +2157,7 @@ function applyLyrics(){
 
 /* ---------- sala ---------- */
 let FB=null,uid='',roomUnsub=null,peersUnsub=null,hbTimer=0,nick=store.get('nick','');
-const packS=()=>({song:S.song,tr:S.tr,pos:S.pos,bpm:S.bpm,run:S.run,off:S.off,t:S.t,skip:S.skip||[],qi:S.qi||'',qo:S.qo||0});
+const packS=()=>({song:S.song,tr:S.tr,pos:S.pos,bpm:S.bpm,run:S.run,off:S.off,t:S.t,skip:S.skip||[],qi:S.qi||'',qo:S.qo||0,jam:S.song==='jam'?{p:JAM.p,b:JAM.b}:null});
 const peerRef=()=>FB.doc(FB.db,'rooms',roomCode,'peers',uid);
 function beat(){if(room&&FB)FB.setDoc(peerRef(),{i:inst,n:String(nick||'').slice(0,30),at:Date.now()}).catch(()=>{})}
 function broadcast(lead){
@@ -2119,14 +2166,16 @@ function broadcast(lead){
   else beat();
 }
 function adopt(s){
-  const oldSong=S.song,oldTr=S.tr,oldRun=S.run,oldSk=JSON.stringify(S.skip||[]);
+  const oldSong=S.song,oldTr=S.tr,oldRun=S.run,oldSk=JSON.stringify(S.skip||[]),oldJam=JAM.p+'|'+JAM.b;
+  if(jamOk(s.jam)){JAM={p:String(s.jam.p).slice(0,600),b:clamp(+s.jam.b||4,1,12)};store.set('jam',JAM)}
   S.song=String(s.song||'ej-1').slice(0,40);S.tr=clamp(s.tr,-11,11);
   S.pos={s:clamp(s.pos&&s.pos.s,0,999),l:clamp(s.pos&&s.pos.l,0,9999)};
   S.bpm=clamp(s.bpm,30,260);S.run=Number.isFinite(+s.run)?+s.run:0;S.off=Math.max(0,Number(s.off)||0);S.t=+s.t;
   S.skip=Array.isArray(s.skip)?s.skip.map(Number).filter(n=>n>=0&&n<999).slice(0,200):[];
   S.qi=String(s.qi||'').slice(0,40);S.qo=Number(s.qo)||0;
+  if(S.song==='jam'&&oldSong!=='jam'&&!clickOn)act('click'); // en el jam todos llevan el clic
   if(S.run!==oldRun)resetMetro();
-  if(S.song!==oldSong||S.tr!==oldTr||JSON.stringify(S.skip)!==oldSk)render();else updateTransport();
+  if(S.song!==oldSong||S.tr!==oldTr||JSON.stringify(S.skip)!==oldSk||JAM.p+'|'+JAM.b!==oldJam)render();else updateTransport();
   if(view==='sheet')markPos(true);
   renderQ();
 }
@@ -2301,11 +2350,41 @@ setInterval(()=>{if(room)renderRoom()},30000);
 /* ---------- eventos ---------- */
 const show=id=>$(id).classList.add('show');
 const hideAll=()=>document.querySelectorAll('.ov.show').forEach(o=>o.classList.remove('show'));
+function jamOpen(){
+  $('#jamEx').innerHTML=JAMEX.map((x,i)=>`<button data-act="jamex" data-i="${i}">${esc(x[0])}</button>`).join('');
+  if(!jamT){$('#jamP').value=JAM.p;$('#jamM').value=String(JAM.b);$('#jamBpm').value=S.song==='jam'?S.bpm:clamp(+store.get('bpm.jam',96)||96,30,260)}
+  $('#jamLat').value=latMs;$('#jamLatV').textContent=latMs;jamPrev();
+}
+const jamOn=()=>S.song==='jam'&&!!S.run;
+function jamPrev(){
+  const n=jamTok($('#jamP').value).length;$('#jamMsg').textContent=n?'':'Escribí al menos un acorde (por ejemplo: Am F C G).';
+  $('#jamGo').textContent=jamT?'Cambio en camino…':jamOn()?'Cambiar al terminar la vuelta':'▶ Tocar en loop';
+  $('#jamGo').disabled=!!jamT;
+}
+let jamT=0;
+function jamGo(){
+  const p=$('#jamP').value.trim(),b=clamp(+$('#jamM').value||4,1,12),bpm=clamp(Math.round(+$('#jamBpm').value)||96,30,260);
+  if(!jamTok(p).length){jamPrev();return}
+  store.set('bpm.jam',bpm);
+  if(!clickOn)act('click'); // el jam es con clic
+  if(jamOn()){
+    // sigue sonando: el cambio entra justo en el 1 de la próxima vuelta, sin cortar el pulso
+    const e=rawBeat(),left=TL.loop-(e%TL.loop),tB=Date.now()+left*60000/S.bpm;
+    $('#jamPend').hidden=false;$('#jamPend').textContent='Entra al terminar esta vuelta.';
+    jamT=setTimeout(()=>{jamT=0;$('#jamPend').hidden=true;JAM={p,b};store.set('jam',JAM);S.bpm=bpm;
+      S.pos={s:0,l:0};S.off=0;S.run=tB-CI()*60000/S.bpm;resetMetro();render();touch();jamPrev()},Math.max(0,tB-Date.now()-40));
+    jamPrev();return}
+  JAM={p,b};store.set('jam',JAM);
+  S.song='jam';S.skip=[];S.tr=0;S.pos={s:0,l:0};S.off=0;S.bpm=bpm;S.qi='';S.qo=0;
+  render();S.run=Date.now()+700;resetMetro();touch();updateTransport();hideAll();showHome(false);scrollTo(0,0);
+}
 function act(a,el){
   switch(a){
     case'lib':hideAll();showHome(true);scrollTo(0,0);break;
     case'resume':showHome(false);render();break;
-    case'zap':$('#zapSub').textContent='Lo estamos armando: muy pronto vas a poder entrar desde acá.';break;
+    case'jam':hideAll();jamOpen();show('#ovJam');break;
+    case'jamex':{const x=JAMEX[+el.dataset.i];if(x){$('#jamP').value=x[1];$('#jamM').value=x[2];$('#jamBpm').value=x[3];jamPrev()}break}
+    case'jamgo':jamGo();break;
     case'songs':$('#homeMain').hidden=true;$('#homeSongs').hidden=false;renderHome();scrollTo(0,0);$('#home').scrollTop=0;break;
     case'homeback':showHome(true);break;
     case'tuner':renderTun();show('#ovTun');break;
@@ -2394,6 +2473,9 @@ document.addEventListener('keydown',e=>{
 });
 $('#q').addEventListener('input',renderLib);
 $('#hq').addEventListener('input',renderHome);
+$('#jamP').addEventListener('input',jamPrev);
+document.addEventListener('pointerdown',()=>{if(actx&&actx.state==='suspended')actx.resume().catch(()=>{})});
+$('#jamLat').addEventListener('input',e=>{latMs=clamp(+e.target.value||0,0,300);store.set('lat',latMs);$('#jamLatV').textContent=latMs;resetMetro()});
 $('#edForm').addEventListener('submit',saveSong);
 $('#codeIn').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();joinRoom(e.target.value)}});
 
