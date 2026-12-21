@@ -423,7 +423,8 @@ C*2   D   Em*0.5
     <div class="row" style="margin-top:12px"><button class="primary" data-act="adsave">Revisar y guardar</button><button id="adAud" data-act="adaud" hidden>Guardar audio (para afinar el detector)</button></div>
   </div>
   <p style="margin-top:16px"><button class="link2" data-act="adhand">O pegá el cifrado a mano</button> · <button class="link2" data-act="btopen">Cargar varios temas seguidos (playlist)</button> · <button class="link2" data-act="btdisco">Cargar un disco entero</button></p>
-  <p class="status" style="font-size:.75em;opacity:.6">Detector versión 26</p>
+  <div id="adRe" hidden style="margin-top:10px"><div class="row"><button data-act="adre">Re-analizar temas con audio guardado (<span id="adReN">0</span>)</button><button data-act="adexp">Bajar audios para Claude</button></div><p class="status" id="adReMsg"></p></div>
+  <p class="status" style="font-size:.75em;opacity:.6">Detector versión 27</p>
 </div></div>
 
 <div class="ov" id="ovLyr"><div class="sheet" role="dialog" aria-label="Pegar letra">
@@ -1900,6 +1901,7 @@ async function saveSong(e){
       const i=dbSongs.findIndex(s=>s.id===id),ns={...o,k,id,...(editing&&editing.r?{r:editing.r}:{})};if(i>=0)dbSongs[i]=ns;else dbSongs.push(ns)}
     else{const k=editing&&editing.k?editing.k:rid();id='lc-'+k;localSongs=localSongs.filter(s=>s.id!==id).concat([{...o,k,id}]);store.set('songs',localSongs)}
   }catch(err){$('#edMsg').textContent='No se pudo guardar. Revisá tu conexión a internet y probá de nuevo.';return}
+  if(AD.keep&&AD.last&&!(editing&&editing.k)){audPut(id.slice(3),AD.last.x,AD.last.sr,{t:o.title,a:o.artist,txt:o.text})}AD.keep=false;
   if(room&&S.run&&id!==S.song&&!id.startsWith('lc-')){hideAll();qAdd([{s:id,t:o.title,a:o.artist}]);renderLib();act('list');qMsg(`Guardé «${o.title}» y lo sumé a la lista, sin cortar lo que suena.`);return}
   hideAll();showHome(false);S.song=id;S.skip=store.get('skip.'+id,[]);S.tr=0;S.pos={s:0,l:0};S.bpm=o.bpm;S.run=0;resetMetro();vc();touch();render();scrollTo(0,0);
 }
@@ -1929,7 +1931,7 @@ async function delSong(){
 const DET=window.SkoreDetector;
 const AD={ctx:null,stream:null,node:null,src:null,rec:null,parts:[],chunks:[],total:0,sr:44100,t0:0,timer:0,last:null,bpm:null,res:null,lrcList:[],lrcPick:null,text:''};
 const fmtT=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
-function openAdd(){if(AD.ctx)adStop(true);$('#adErr').textContent='';$('#adLive').hidden=true;$('#adRes').hidden=true;$('#adStop').hidden=true;$('#adTab').hidden=$('#adMic').hidden=false;
+function openAdd(){if(/[?&]afinar/.test(location.search))store.set('afinar',1);audCount();if(AD.ctx)adStop(true);$('#adErr').textContent='';$('#adLive').hidden=true;$('#adRes').hidden=true;$('#adStop').hidden=true;$('#adTab').hidden=$('#adMic').hidden=false;
   const q=($('#hq')&&$('#hq').value.trim())||$('#q').value.trim();if(q&&!$('#adT').value)$('#adT').value=q;
   show('#ovAdd');setTimeout(()=>$('#adT').focus(),50);adHint()}
 // antes de escuchar: qué versión poner para que la letra caiga sola (la que tiene letra sincronizada en LRCLIB)
@@ -2052,7 +2054,7 @@ function adCompose(){
   AD.text=b.text.split('\n').filter(l=>!/^\{\s*(title|artist|tempo|key)\s*:/i.test(l)).join('\n').replace(/^\n+/,'');
 }
 function adSave(){
-  if(!AD.res)return;hideAll();openEditor(null);
+  if(!AD.res)return;hideAll();openEditor(null);AD.keep=true;
   $('#fT').value=$('#adT').value.trim();$('#fA').value=$('#adA').value.trim();$('#fB').value=Math.round(AD.res.bpm);$('#fC').value='4';$('#fK').value=AD.res.key;$('#fX').value=AD.text;
   $('#edMsg').textContent='Revisá lo que detectó Skore (podés corregir cualquier acorde acá mismo) y tocá Guardar: queda en la biblioteca compartida para todos.';
 }
@@ -2158,6 +2160,16 @@ async function btProcess(x,sr,idx){
     k=BT.ptr}
   for(let j=BT.ptr;j<k;j++){BT.items[j].cls='bad';BT.items[j].st='no lo encontré en lo que sonó (¿estaba en la playlist?)'}
   const it=BT.items[k];BT.ptr=k+1;it.st='analizando…';btRender();
+  const {o,mode}=btBuild(res,it,d);
+  try{const k2=rid();
+    if(dbNS){await dbNS.doc('songs/'+k2).set({...o,k:k2});dbSongs.push({...o,k:k2,id:'db-'+k2})}
+    else{localSongs=localSongs.concat([{...o,k:k2,id:'lc-'+k2}]);store.set('songs',localSongs)}
+    it.cls='ok';it.st=`guardado · ${Math.round(res.bpm)} bpm · ${res.key} · ${mode}`;BT.done++;renderLib();
+    audPut(k2,x,sr,{t:it.t,a:it.a,txt:o.text});
+  }catch(e){it.cls='bad';it.st='no se pudo guardar (revisá la conexión)'}
+  btRender();
+}
+function btBuild(res,it,d){ // acordes + letra (eligiendo la versión de LRCLIB que coincide) → datos del tema
   const list=(it.lrc||[]).map(y=>({...y,fit:y.syncedLyrics?DET.lrcFit(res,y.syncedLyrics):0}));
   list.forEach(y=>{y.ok=y.fit>=.45&&y.duration>=d-8&&y.duration<=d+30;y.sc=y.fit-.008*Math.abs(y.duration-d)});
   list.sort((p,q)=>(q.ok-p.ok)||(p.ok?q.sc-p.sc:Math.abs(p.duration-d)-Math.abs(q.duration-d)));
@@ -2167,12 +2179,39 @@ async function btProcess(x,sr,idx){
   else b=DET.buildSong(res,'',meta);
   const text=b.text.split('\n').filter(l=>!/^\{\s*(title|artist|tempo|key)\s*:/i.test(l)).join('\n').replace(/^\n+/,'');
   const o={title:it.t.slice(0,120),artist:it.a.slice(0,120),bpm:clamp(Math.round(res.bpm),30,260),beats:4,key:String(res.key||'').slice(0,8),text:text.slice(0,40000),at:Date.now()};
-  try{const k2=rid();
-    if(dbNS){await dbNS.doc('songs/'+k2).set({...o,k:k2});dbSongs.push({...o,k:k2,id:'db-'+k2})}
-    else{localSongs=localSongs.concat([{...o,k:k2,id:'lc-'+k2}]);store.set('songs',localSongs)}
-    it.cls='ok';it.st=`guardado · ${Math.round(res.bpm)} bpm · ${res.key} · ${pick?'letra sincronizada':list.length?'letra repartida (otra versión: revisala)':'solo acordes'}`;BT.done++;renderLib();
-  }catch(e){it.cls='bad';it.st='no se pudo guardar (revisá la conexión)'}
-  btRender();
+  return {o,mode:pick?'letra sincronizada':list.length?'letra repartida (otra versión: revisala)':'solo acordes'};
+}
+/* ---------- audio guardado en esta compu (nunca se sube): para volver a analizar cuando mejora el detector ---------- */
+const AUD_SR=22050;let audDbP=null;
+function audDb(){return audDbP||(audDbP=new Promise((ok,ko)=>{const r=indexedDB.open('skore-audio',1);r.onupgradeneeded=()=>r.result.createObjectStore('a');r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)}))}
+async function audTx(mode,f){const db=await audDb();return new Promise((ok,ko)=>{const tx=db.transaction('a',mode),st=tx.objectStore('a');const r=f(st);tx.oncomplete=()=>ok(r&&r.result);tx.onerror=()=>ko(tx.error)})}
+async function audPut(k,x,sr,meta){try{
+  let y=x;if(sr!==AUD_SR){const oc=new OfflineAudioContext(1,Math.ceil(x.length*AUD_SR/sr),AUD_SR),b=oc.createBuffer(1,x.length,sr);b.copyToChannel(x,0);const n=oc.createBufferSource();n.buffer=b;n.connect(oc.destination);n.start();y=(await oc.startRendering()).getChannelData(0)}
+  const pcm=new Int16Array(y.length);for(let i=0;i<y.length;i++)pcm[i]=Math.max(-32767,Math.min(32767,Math.round(y[i]*32767)));
+  await audTx('readwrite',st=>st.put({k,...meta,pcm,at:Date.now()},k));audCount();
+}catch(e){console.warn('no se pudo guardar el audio',e)}}
+async function audAll(){try{return await audTx('readonly',st=>st.getAll())||[]}catch(e){return[]}}
+async function audCount(){const el=$('#adRe');if(!el)return;if(!store.get('afinar',0)){el.hidden=true;return}const n=(await audAll()).length;el.hidden=!n;$('#adReN').textContent=n}
+async function audReanalyze(){ // re-analiza los temas con audio guardado; no toca los que alguien corrigió a mano
+  const recs=await audAll(),msg=$('#adReMsg');let hechos=0,mano=0,nohay=0;
+  for(const r of recs){
+    const s=[...dbSongs,...localSongs].find(z=>z.k===r.k);if(!s){nohay++;continue}
+    if(s.text!==r.txt){mano++;continue}
+    msg.textContent=`Analizando «${r.t}»…`;await new Promise(z=>setTimeout(z,30));
+    const x=new Float32Array(r.pcm.length);for(let i=0;i<x.length;i++)x[i]=r.pcm[i]/32767;
+    const res=DET.analyze(x,AUD_SR,{});if(!res)continue;
+    const it={t:s.title,a:s.artist};await btLyrics(it);
+    const {o}=btBuild(res,it,res.musicEnd-res.musicStart),up={bpm:o.bpm,key:o.key,text:o.text};
+    try{if(s.id.startsWith('db-')){const {id,...doc}=s;await dbNS.doc('songs/'+s.k).set({...doc,...up})}Object.assign(s,up);if(!s.id.startsWith('db-'))store.set('songs',localSongs);
+      await audTx('readwrite',st=>st.put({...r,txt:o.text},r.k));hechos++}catch(e){}
+  }
+  renderLib();msg.textContent=`Listo: re-analicé ${hechos} tema${hechos===1?'':'s'}`+(mano?`; ${mano} no los toqué porque alguien los corrigió a mano`:'')+(nohay?`; ${nohay} ya no están en la biblioteca`:'')+'.';
+}
+async function audExport(){ // un archivo con todos los audios guardados, para pasárselo a Claude
+  const recs=await audAll();if(!recs.length)return;const head=[],parts=[];
+  for(const r of recs){head.push({k:r.k,t:r.t,a:r.a,sr:AUD_SR,n:r.pcm.length});parts.push(r.pcm)}
+  const h=new TextEncoder().encode(JSON.stringify(head)),len=new Uint32Array([h.length]);
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([len,h,...parts],{type:'application/octet-stream'}));a.download='skore-audios.bin';document.body.appendChild(a);a.click();a.remove();
 }
 function btStop(quiet){
   clearInterval(BT.timer);
@@ -2183,7 +2222,7 @@ function btStop(quiet){
   BT.queue.then(()=>{if(!quiet)$('#btErr').textContent=`Listo: guardé ${BT.done} de ${BT.items.length} temas en la biblioteca.`;btRender()});btRender();
 }
 
-if(/[?&]sktest/.test(location.search))window.__sk={BT,btMode,btAlbum,btParse,btLyrics,btIn,btRender,ls:()=>localSongs}; // solo para pruebas automáticas
+if(/[?&]sktest/.test(location.search))window.__sk={audAll,audReanalyze,BT,btMode,btAlbum,btParse,btLyrics,btIn,btRender,ls:()=>localSongs}; // solo para pruebas automáticas
 /* ---------- pegar letra ---------- */
 const SKIP=/intro|interludio|solo|instrumental|final|mambo/i;
 const LBL=/^\(?(estribillo|coro|estrofa|verso|puente|intro|interludio|final|bis|x\d)\b[^a-záéíóúñ]*\)?:?$/i;
@@ -2598,6 +2637,8 @@ function act(a,el){
     case'adhalf':if(AD.last&&AD.bpm){AD.bpm/=2;adRun()}break;
     case'addouble':if(AD.last&&AD.bpm){AD.bpm*=2;adRun()}break;
     case'adsave':adSave();break;
+    case'adre':audReanalyze();break;
+    case'adexp':audExport();break;
     case'adaud':{const b=AD.blob;if(!b)break;const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=($('#adT').value.trim()||'tema').replace(/[\\/:*?"<>|]/g,'')+(/ogg/.test(b.type)?'.ogg':/mp4/.test(b.type)?'.m4a':'.webm');document.body.appendChild(a);a.click();a.remove();break}
     case'adrelrc':(async()=>{if(!AD.res)return;await adFindLyrics();adLrcUI();adCompose()})();break;
     case'rate':rate(+el.dataset.v);break;
