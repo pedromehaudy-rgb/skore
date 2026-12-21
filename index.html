@@ -837,7 +837,14 @@ function buildSong(res, lrc, meta = {}) {
   // (los versos suelen arrancar con cambio de acorde, y un verso que se repite lleva los mismos acordes)
   if (meta.offset == null && lines.length >= 6) {
     const bOf = t => { let k = 0; for (let i = 0; i < bars.length; i++) if (bars[i].t <= t + bl * 0.5) k = i; return k; };
+    // las partes (el primer verso después de un hueco instrumental) arrancan al principio de una vuelta de 4 compases,
+    // contando desde el principio del tema (un compás corto, 2/4, reacomoda la cuenta)
+    const pos = []; { let c = 0; for (let i = 0; i < bars.length; i++) { if (i <= b0) c = 0; pos.push(c); c = bars[i].len && bars[i].len < 1 ? 0 : c + 1; } }
+    const lg = lines.slice(1).map((x, i) => x.t - lines[i].t), lgm = [...lg].sort((a, c) => a - c)[Math.floor(lg.length / 2)] || 4;
+    const head = lines.map((x, i) => i === 0 || lg[i - 1] > Math.max(lgm * 2, lgm + 4));
+    const PW = meta._pw != null ? meta._pw : 3;
     const sc = o => { let v = 0; const grp = {};
+      lines.forEach((x, i) => { if (!head[i]) return; const b = bOf(o + x.t); if (b <= b0 || b > b1) return; v += PW * (pos[b] % 4 === 0 ? 1 : pos[b] % 2 === 0 ? 0.4 : 0); });
       lines.forEach(x => { const b = bOf(o + x.t); if (b <= b0 || b > b1) return; const f = bars[b].chords[0], pv = bars[b - 1].chords[bars[b - 1].chords.length - 1];
         if (f !== pv) v++; const n = normW(x.w); (grp[n] = grp[n] || []).push(f + (bars[b + 1] ? '>' + bars[b + 1].chords[0] : '')); });
       for (const n in grp) { const a = grp[n]; if (a.length < 2) continue; const c = {}; a.forEach(z => c[z] = (c[z] || 0) + 1); v += Math.max(...Object.values(c)) - 1; }
