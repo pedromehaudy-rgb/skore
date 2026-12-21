@@ -275,6 +275,7 @@ label{display:block;font-size:14px;color:var(--mute);margin:12px 0 4px}
 .arrive{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:4px 14px 14px;margin:0 0 16px}
 .peer{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
 .peer small{color:var(--mute)}
+.btrows{margin:12px 0 0;padding-left:1.4em}.btrows li{margin:4px 0;color:var(--ink)}.btrows li small{display:block;color:var(--mute)}.btrows li.ok small{color:var(--ch)}.btrows li.bad small{color:#b3261e}
 .adnow{display:flex;align-items:baseline;gap:16px;flex-wrap:wrap;margin-top:10px}
 .adnow b{font:700 64px/1 "Barlow Condensed",sans-serif;color:var(--ch);min-width:2ch}
 .adnow span{color:var(--mute)}
@@ -383,6 +384,17 @@ C*2   D   Em*0.5
   </form>
 </div></div>
 
+<div class="ov" id="ovBatch"><div class="sheet" role="dialog" aria-label="Cargar varios temas">
+  <button class="x" data-act="close">Cerrar</button>
+  <h2>Cargar varios temas seguidos</h2>
+  <p class="status" style="margin-top:0">Escribí los temas <b>en el mismo orden que la playlist</b>, uno por renglón: <i>Título - Artista</i>. Tocá «Escuchar la pestaña», elegí la pestaña de YouTube con la playlist, tildá «Compartir audio de la pestaña» y dale play desde el primer tema. Skore corta tema por tema en los silencios, saltea las publicidades y guarda cada uno en la biblioteca. Funciona en Chrome o Edge en la compu; dejá esta pestaña abierta.</p>
+  <label for="btList">Temas (uno por renglón)</label>
+  <textarea id="btList" rows="8" placeholder="Amores como el nuestro - Los Charros&#10;Noche con amigos - Intoxicados&#10;De la guitarra - Intoxicados"></textarea>
+  <div class="row" style="margin-top:12px"><button class="primary" data-act="btgo" id="btGo">Escuchar la pestaña</button><button class="primary" data-act="btstop" id="btStop" hidden>■ Terminar</button></div>
+  <p class="status danger" id="btErr"></p>
+  <div id="btLive" hidden><div class="adnow"><b id="btLvlTxt">—</b><span id="btTime">0:00</span><span id="btWhat"></span></div><div class="admeter"><i id="btLvl"></i></div></div>
+  <ol class="btrows" id="btRows"></ol>
+</div></div>
 <div class="ov" id="ovAdd"><div class="sheet" role="dialog" aria-label="Agregar canción">
   <button class="x" data-act="close">Cerrar</button>
   <h2>Agregar canción</h2>
@@ -404,8 +416,8 @@ C*2   D   Em*0.5
     <p class="status" id="adDiag"></p>
     <div class="row" style="margin-top:12px"><button class="primary" data-act="adsave">Revisar y guardar</button><button id="adAud" data-act="adaud" hidden>Guardar audio (para afinar el detector)</button></div>
   </div>
-  <p style="margin-top:16px"><button class="link2" data-act="adhand">O pegá el cifrado a mano</button></p>
-  <p class="status" style="font-size:.75em;opacity:.6">Detector versión 24</p>
+  <p style="margin-top:16px"><button class="link2" data-act="adhand">O pegá el cifrado a mano</button> · <button class="link2" data-act="btopen">Cargar varios temas seguidos (playlist)</button></p>
+  <p class="status" style="font-size:.75em;opacity:.6">Detector versión 25</p>
 </div></div>
 
 <div class="ov" id="ovLyr"><div class="sheet" role="dialog" aria-label="Pegar letra">
@@ -2039,6 +2051,89 @@ function adSave(){
   $('#edMsg').textContent='Revisá lo que detectó Skore (podés corregir cualquier acorde acá mismo) y tocá Guardar: queda en la biblioteca compartida para todos.';
 }
 
+/* ---------- carga en tanda: una playlist sonando en otra pestaña, tema por tema ---------- */
+const BT={pre:[],ctx:null,stream:null,node:null,items:[],ptr:0,cur:[],curN:0,sil:0,snd:0,sr:44100,t0:0,timer:0,queue:Promise.resolve(),lvl:0,done:0};
+const BT_WK=`class R extends AudioWorkletProcessor{constructor(){super();this.b=new Float32Array(4096);this.n=0}
+process(i){const c=i[0];if(c&&c.length){const L=c[0].length;for(let j=0;j<L;j++){let v=0;for(let k=0;k<c.length;k++)v+=c[k][j];this.b[this.n++]=v/c.length;
+if(this.n===4096){this.port.postMessage(this.b,[this.b.buffer]);this.b=new Float32Array(4096);this.n=0}}}return true}}registerProcessor('skrec',R)`;
+const btNorm=x=>String(x||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,'');
+function btParse(){return $('#btList').value.split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{const m=l.split(/\s+[-–—]\s+|\t/);return{t:(m[0]||'').trim(),a:(m.slice(1).join(' ')||'').trim(),st:'esperando',cls:'',lrc:null}})}
+function btRender(){const el=$('#btRows');if(!el)return;el.innerHTML=BT.items.map((x,i)=>`<li class="${x.cls}">${esc(x.t)}${x.a?' · '+esc(x.a):''}<small>${i===BT.ptr&&BT.ctx&&!x.cls?'sonando ahora / esperando que arranque':esc(x.st)}</small></li>`).join('')}
+async function btLyrics(x){ // versiones con letra en LRCLIB (sin elegir todavía: eso depende de lo que se escuche)
+  const U='https://lrclib.net/api/search?',E=encodeURIComponent;const tries=[U+'track_name='+E(x.t)+(x.a?'&artist_name='+E(x.a):'')];if(x.a)tries.push(U+'q='+E(x.t+' '+x.a));
+  let l=[];try{for(const u of tries){const j=await (await fetch(u)).json();l=(Array.isArray(j)?j:[]).filter(y=>(y.syncedLyrics||y.plainLyrics)&&y.duration>30);
+    if(x.a)l=l.filter(y=>btNorm(y.artistName).includes(btNorm(x.a))||btNorm(x.a).includes(btNorm(y.artistName)));if(l.length)break}}catch(e){}
+  const seen={};x.lrc=l.filter(y=>{const k=y.syncedLyrics?DET.parseLRC(y.syncedLyrics).slice(0,8).map(z=>z.t.toFixed(1)).join(','):'p'+Math.round(y.duration);if(seen[k])return false;seen[k]=1;return true});
+}
+async function btStart(){
+  $('#btErr').textContent='';BT.items=btParse();
+  if(!BT.items.length){$('#btErr').textContent='Escribí al menos un tema (Título - Artista).';return}
+  if(!DET){$('#btErr').textContent='No se pudo cargar el detector.';return}
+  try{if(!navigator.mediaDevices||!navigator.mediaDevices.getDisplayMedia)throw new Error('Este navegador no deja escuchar otra pestaña. Probá con Chrome o Edge en la compu.');
+    BT.stream=await navigator.mediaDevices.getDisplayMedia({video:true,audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false},selfBrowserSurface:'exclude',systemAudio:'include'});
+    BT.stream.getVideoTracks().forEach(t=>t.stop());
+    if(!BT.stream.getAudioTracks().length)throw new Error('La pestaña se compartió sin audio. Volvé a tocar el botón y tildá «Compartir audio de la pestaña».');
+  }catch(e){$('#btErr').textContent=e&&e.name==='NotAllowedError'?'No se dio permiso. Volvé a intentar y aceptá el permiso del navegador.':(e.message||String(e));return}
+  const ctx=BT.ctx=new (window.AudioContext||window.webkitAudioContext)();BT.sr=ctx.sampleRate;
+  try{const u=URL.createObjectURL(new Blob([BT_WK],{type:'text/javascript'}));await ctx.audioWorklet.addModule(u);URL.revokeObjectURL(u)}catch(e){$('#btErr').textContent='Este navegador no puede grabar en segundo plano. Probá con Chrome actualizado.';btStop(true);return}
+  const src=ctx.createMediaStreamSource(BT.stream);BT.node=new AudioWorkletNode(ctx,'skrec',{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[1]});
+  const mute=ctx.createGain();mute.gain.value=0;src.connect(BT.node);BT.node.connect(mute);mute.connect(ctx.destination);
+  BT.ptr=0;BT.cur=[];BT.pre=[];BT.curN=0;BT.sil=0;BT.snd=0;BT.done=0;BT.t0=Date.now();BT.queue=Promise.resolve();
+  BT.node.port.onmessage=e=>btIn(e.data);
+  BT.stream.getAudioTracks()[0].addEventListener('ended',()=>btStop());
+  $('#btGo').hidden=true;$('#btStop').hidden=false;$('#btLive').hidden=false;$('#btList').disabled=true;
+  BT.timer=setInterval(()=>{$('#btTime').textContent=fmtT((Date.now()-BT.t0)/1000);$('#btLvl').style.width=Math.min(100,BT.lvl*400)+'%';
+    $('#btWhat').textContent=BT.snd>0?`tema ${Math.min(BT.ptr+1,BT.items.length)} de ${BT.items.length}: escuchando ${fmtT(BT.curN/BT.sr)}`:'esperando que suene algo…'},500);
+  btRender();
+  for(const x of BT.items){if(!BT.ctx)break;await btLyrics(x);if(!x.cls){x.st=x.lrc&&x.lrc.length?'letra encontrada · esperando':'sin letra en LRCLIB (van solo los acordes) · esperando';btRender()}}
+}
+const BT_SIL=1.5,BT_MIN=40; // segundos de silencio que separan temas; lo más corto que puede ser un tema (lo demás: publicidad)
+function btIn(b){
+  let e=0;for(let i=0;i<b.length;i+=4)e+=b[i]*b[i];const r=Math.sqrt(e/(b.length/4));BT.lvl=r;
+  if(r<0.0008){BT.sil+=b.length;if(BT.snd>0){BT.cur.push(b);BT.curN+=b.length}else{BT.pre.push(b);if(BT.pre.length*b.length>BT.sr)BT.pre.shift()} // un segundo de silencio antes del tema: el detector mide ahí el ruido de fondo
+    if(BT.snd>0&&BT.sil>=BT_SIL*BT.sr){const n=BT.curN-BT.sil,seg=BT.cur;BT.cur=[];BT.curN=0;const snd=BT.snd;BT.snd=0;
+      if(snd>=BT_MIN*BT.sr)btCut(seg,n);}
+  }else{if(BT.snd===0&&BT.pre.length){BT.cur=BT.pre.slice();BT.curN=BT.cur.reduce((a,c)=>a+c.length,0)}BT.pre=[];BT.sil=0;BT.snd+=b.length;BT.cur.push(b);BT.curN+=b.length}
+}
+function btCut(seg,n){ // juntar lo grabado (sin el silencio del final) y analizarlo en fila, sin frenar la grabación
+  const x=new Float32Array(Math.max(0,n));let o=0;for(const c of seg){if(o>=n)break;const k=Math.min(c.length,n-o);x.set(c.subarray(0,k),o);o+=k}
+  const sr=BT.sr;BT.queue=BT.queue.then(()=>new Promise(r=>setTimeout(r,30))).then(()=>btProcess(x,sr)).catch(err=>console.warn(err));
+}
+async function btProcess(x,sr){
+  const res=DET.analyze(x,sr,{});if(!res)return;
+  const d=res.musicEnd-res.musicStart,fits=y=>y.syncedLyrics&&y.duration>=d-8&&y.duration<=d+30;
+  // ¿cuál de los próximos temas de la lista es? (por la duración de las versiones con letra); si no es ninguno y es corto, era publicidad
+  let k=-1;for(let j=BT.ptr;j<Math.min(BT.items.length,BT.ptr+3);j++){const it=BT.items[j];if(it.lrc&&it.lrc.some(fits)){k=j;break}}
+  if(k<0){const it=BT.items[BT.ptr];if(!it||d<75){if(it){it.st=`(descarté ${fmtT(d)} que no eran de la lista: publicidad u otra cosa) · esperando`;btRender()}return}
+    k=BT.ptr}
+  for(let j=BT.ptr;j<k;j++){BT.items[j].cls='bad';BT.items[j].st='no lo encontré en lo que sonó (¿estaba en la playlist?)'}
+  const it=BT.items[k];BT.ptr=k+1;it.st='analizando…';btRender();
+  const list=(it.lrc||[]).map(y=>({...y,fit:y.syncedLyrics?DET.lrcFit(res,y.syncedLyrics):0}));
+  list.forEach(y=>{y.ok=y.fit>=.45&&y.duration>=d-8&&y.duration<=d+30;y.sc=y.fit-.008*Math.abs(y.duration-d)});
+  list.sort((p,q)=>(q.ok-p.ok)||(p.ok?q.sc-p.sc:Math.abs(p.duration-d)-Math.abs(q.duration-d)));
+  const meta={title:it.t,artist:it.a},pick=list[0]&&list[0].ok?list[0]:null;let b;
+  if(pick)b=DET.buildSong(res,pick.syncedLyrics,meta);
+  else if(list.length){const src=list.find(y=>y.plainLyrics)||list[0],L=DET.parseLRC(src.syncedLyrics);meta.introBars=L.length?Math.round(L[0].t/(240/res.bpm)):4;b=DET.buildLoose(res,src.plainLyrics||src.syncedLyrics,meta)}
+  else b=DET.buildSong(res,'',meta);
+  const text=b.text.split('\n').filter(l=>!/^\{\s*(title|artist|tempo|key)\s*:/i.test(l)).join('\n').replace(/^\n+/,'');
+  const o={title:it.t.slice(0,120),artist:it.a.slice(0,120),bpm:clamp(Math.round(res.bpm),30,260),beats:4,key:String(res.key||'').slice(0,8),text:text.slice(0,40000),at:Date.now()};
+  try{const k2=rid();
+    if(dbNS){await dbNS.doc('songs/'+k2).set({...o,k:k2});dbSongs.push({...o,k:k2,id:'db-'+k2})}
+    else{localSongs=localSongs.concat([{...o,k:k2,id:'lc-'+k2}]);store.set('songs',localSongs)}
+    it.cls='ok';it.st=`guardado · ${Math.round(res.bpm)} bpm · ${res.key} · ${pick?'letra sincronizada':list.length?'letra repartida (otra versión: revisala)':'solo acordes'}`;BT.done++;renderLib();
+  }catch(e){it.cls='bad';it.st='no se pudo guardar (revisá la conexión)'}
+  btRender();
+}
+function btStop(quiet){
+  clearInterval(BT.timer);
+  if(!quiet&&BT.snd>=BT_MIN*BT.sr){btCut(BT.cur,BT.curN)} // el último tema, aunque no haya silencio después
+  BT.cur=[];BT.curN=0;BT.snd=0;BT.sil=0;
+  try{BT.node&&BT.node.disconnect()}catch(e){}BT.stream&&BT.stream.getTracks().forEach(t=>t.stop());BT.ctx&&BT.ctx.close().catch(()=>{});BT.ctx=null;
+  $('#btGo').hidden=false;$('#btStop').hidden=true;$('#btLive').hidden=true;$('#btList').disabled=false;
+  BT.queue.then(()=>{if(!quiet)$('#btErr').textContent=`Listo: guardé ${BT.done} de ${BT.items.length} temas en la biblioteca.`;btRender()});btRender();
+}
+
+if(/[?&]sktest/.test(location.search))window.__sk={BT,btParse,btLyrics,btIn,btRender,ls:()=>localSongs}; // solo para pruebas automáticas
 /* ---------- pegar letra ---------- */
 const SKIP=/intro|interludio|solo|instrumental|final|mambo/i;
 const LBL=/^\(?(estribillo|coro|estrofa|verso|puente|intro|interludio|final|bis|x\d)\b[^a-záéíóúñ]*\)?:?$/i;
@@ -2443,6 +2538,9 @@ function act(a,el){
     case'new':openAdd();break;
     case'adhand':hideAll();openEditor(null);if($('#adT').value)$('#fT').value=$('#adT').value;if($('#adA').value)$('#fA').value=$('#adA').value;break;
     case'adtab':adStart('tab');break;
+    case'btopen':hideAll();show('#ovBatch');btRender();break;
+    case'btgo':btStart();break;
+    case'btstop':btStop();break;
     case'admic':adStart('mic');break;
     case'adstop':adStop();break;
     case'adhalf':if(AD.last&&AD.bpm){AD.bpm/=2;adRun()}break;
