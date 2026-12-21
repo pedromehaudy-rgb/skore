@@ -94,6 +94,20 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .hitem .t{flex:1;display:flex;align-items:center;gap:12px;text-align:left;border:0;background:none;padding:4px 0;min-width:0}
 .kb{width:48px;height:48px;flex:none;border-radius:12px;background:light-dark(#e6f1fb,#1b3354);color:var(--ch);display:grid;place-items:center;font:700 20px/1 "Barlow Condensed",sans-serif}
 .hitem .t span:last-child{min-width:0;display:flex;flex-direction:column}.hitem small{color:var(--mute);font-size:13px}
+.qbar{max-width:860px;margin:8px auto 0;display:flex;gap:8px;align-items:center}
+.qbar .qo{flex:1;min-width:0;text-align:left;display:flex;gap:8px;align-items:center;font-size:14px;padding:0 12px}
+.qbar .qo span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.qbar .qo b{flex:none}
+.qbar .qn{flex:none;font-weight:700;font-size:14px}
+.nowbtn{position:sticky;top:0;z-index:2;display:block;width:100%;margin:10px 0;text-align:left;background:var(--live);border-color:var(--live);color:#0b2545;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.warn,.hitem .t small.warn,.qi .t small.warn{color:light-dark(#b42318,#ff8a7a);font-weight:700}
+.addq{flex:none;padding:0 10px;font-size:14px;white-space:nowrap;color:var(--ch);font-weight:700}.addq.ok{background:var(--ch);border-color:var(--ch);color:#fff}
+.qi{display:flex;gap:4px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+.qi .t{flex:1;min-width:0;text-align:left;border:0;background:none;padding:4px 6px;display:flex;gap:10px;align-items:center}
+.qi .t>i{flex:none;width:22px;text-align:center;font:700 18px/1 "Barlow Condensed",sans-serif;color:var(--mute)}
+.qi .t>span{min-width:0}.qi .t b{display:block;overflow-wrap:anywhere;line-height:1.25}.qi .t small{color:var(--mute);font-size:13px}
+.qi.on{background:var(--glow);box-shadow:inset 4px 0 0 var(--live);border-radius:8px}.qi.on .t>i{color:var(--ink)}
+.qi.past .t{opacity:.55}.qi .sq{width:44px;padding:0;flex:none}
+@media(max-width:520px){.hitem{flex-wrap:wrap;justify-content:flex-end;gap:6px 8px}.hitem .t{flex:1 1 100%}}
 .slist button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;padding:0 2px}
 </style>
 <header class="top">
@@ -104,6 +118,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
     <button class="ib" data-act="set" id="setBtn" aria-label="Ajustes"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h8M15 6h2M3 14h2M9 14h8"/><circle cx="13" cy="6" r="2"/><circle cx="7" cy="14" r="2"/></svg></button>
   </div>
   <div class="band" aria-hidden="true"><i></i><svg width="24" height="24" viewBox="0 0 26 26"><g stroke="#f2a900" stroke-width="2" stroke-linecap="round"><path d="M13 1v4M13 21v4M1 13h4M21 13h4M4.5 4.5l2.8 2.8M18.7 18.7l2.8 2.8M4.5 21.5l2.8-2.8M18.7 7.3l2.8-2.8"/></g><circle cx="13" cy="13" r="5.5" fill="#f2a900"/></svg><i></i></div>
+  <div class="qbar" id="qbar" hidden><button class="qo" data-act="list"><b id="qbPos">Lista</b><span id="qbNext"></span></button><button class="qn" data-act="qadd" aria-label="Sumar un tema a la lista">+ Tema</button><button class="qn" data-act="qnext" id="qbBtn">Siguiente ›</button></div>
 </header>
 
 <style>
@@ -272,11 +287,13 @@ label{display:block;font-size:14px;color:var(--mute);margin:12px 0 4px}
     <div id="homeMain" class="hmain">
       <button class="tile big" data-act="songs"><svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg><b>Buscar canciones</b><small>Tu biblioteca, con cada tema adaptado a tu instrumento.</small></button>
       <button class="tile big alt" data-act="zap" id="zapBtn"><svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 18V8M9 18V4M14 18v-7M19 18V6"/></svg><b>Modo zapada</b><small id="zapSub">Una progresión, un tempo y a tocar, con el clic compartido. Muy pronto.</small></button>
+      <button class="tile" data-act="list"><svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h9M4 18h9M17 12v8M13.5 16h7"/></svg><b>Lista</b><small class="qsum">Armá el orden de los temas. En una sala, todos pueden sumar canciones.</small></button>
       <button class="tile" data-act="tuner"><svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 17a9 9 0 0 1 18 0"/><path d="M12 17l4-6"/></svg><b>Afinador</b></button>
       <div class="hfoot"><button class="link" data-act="resume" id="hResume">Seguir con <b id="hrTitle">—</b></button></div>
     </div>
     <div id="homeSongs" class="hlist" hidden>
-      <div class="hlh"><button class="link" data-act="homeback">‹ Inicio</button><button class="primary" data-act="new">+ Agregar</button></div>
+      <div class="hlh"><button class="link" data-act="homeback">‹ Inicio</button><span class="row"><button data-act="list" class="qbtn">Lista</button><button class="primary" data-act="new">+ Agregar</button></span></div>
+      <button class="nowbtn" data-act="resume" id="hNow" hidden></button>
       <h2>Canciones</h2>
       <label for="hq">Buscar</label><input id="hq" placeholder="Título o artista" autocomplete="off">
       <p class="status" id="homeNote"></p>
@@ -317,6 +334,7 @@ label{display:block;font-size:14px;color:var(--mute);margin:12px 0 4px}
   <div class="chips parts" id="partsList" role="group" aria-label="Partes de la canción"></div>
   <div class="slist"><button data-act="lyr">Pegar letra</button><button data-act="editcur">Editar acordes y forma</button></div>
   <h3>Tocar juntos</h3>
+  <button data-act="list" class="qbtn">Lista</button>
   <button class="roombtn" id="roomBtn" data-act="room">Sala</button>
   <p class="status" id="status">Tocá un acorde o usá las flechas (sirve un pedal Bluetooth) para moverte.</p>
 </div></div>
@@ -391,6 +409,22 @@ C*2   D   Em*0.5
   <div class="row" style="margin-top:12px"><button class="primary" data-act="lyrgo">Repartir la letra</button></div>
 </div></div>
 
+<div class="ov" id="ovList"><div class="sheet" role="dialog" aria-label="Lista">
+  <button class="x" data-act="close">Cerrar</button>
+  <h2>Lista</h2>
+  <p class="status" id="qWho" style="margin-top:0"></p>
+  <label>Cuando termina un tema</label>
+  <div class="seg"><button data-act="qmode" data-v="0" id="qmPlay">Esperar el play</button><button data-act="qmode" data-v="1" id="qmAuto">Arrancar solo</button></div>
+  <p class="status" id="qmHelp"></p>
+  <div id="qItems" style="margin-top:10px"></div>
+  <div class="row" style="margin-top:12px"><button class="primary" data-act="qadd">+ Sumar canciones</button><button data-act="qnext" id="qNextBtn">Siguiente ›</button><button class="danger" data-act="qclear" id="qClear">Vaciar</button></div>
+  <div id="qSaveBox"><label for="qName">Guardar esta lista para otro día</label>
+  <div class="row"><input id="qName" maxlength="60" autocomplete="off" placeholder="Ej.: Ensayo del jueves" style="flex:1 1 160px"><button data-act="qsave">Guardar</button></div></div>
+  <p class="status" id="qMsg" role="status"></p>
+  <h3>Listas guardadas</h3>
+  <div id="qSaved"></div>
+</div></div>
+
 <div class="ov" id="ovRoom"><div class="sheet" role="dialog" aria-label="Tocar juntos">
   <button class="x" data-act="close">Cerrar</button>
   <h2>Tocar juntos</h2>
@@ -406,9 +440,10 @@ C*2   D   Em*0.5
     <p class="status">Código de la sala</p>
     <div class="code" id="codeLbl"></div>
     <div class="row"><button data-act="copycode">Copiar código</button><button class="danger" data-act="leave">Salir de la sala</button></div>
+    <p style="margin:12px 0 0"><button class="primary qbtn" data-act="list">Lista</button></p>
     <h3>En la sala</h3>
     <div id="peers"></div>
-    <p class="help">Cualquiera puede cambiar la canción, el tono o la línea, o arrancar el metrónomo, y los demás lo siguen. El instrumento, el capo y el tamaño de letra son de cada uno.</p>
+    <p class="help">Cualquiera puede sumar temas a la lista, cambiar la canción, el tono o la línea, o arrancar el metrónomo, y los demás lo siguen. El instrumento, el capo y el tamaño de letra son de cada uno.</p>
   </div>
   <p class="status" id="roomMsg"></p>
 </div></div>
@@ -1374,7 +1409,7 @@ const allSongs=()=>[...BUILT,...userSongs()].filter(s=>!(s.builtin&&(overrideOf(
 const rawSongs=()=>[...BUILT,...userSongs()];
 const findSong=id=>{const s=rawSongs().find(x=>x.id===id);return s&&s.builtin&&overrideOf(s.id)||s};
 
-const S={song:store.get('song','ej-1'),tr:0,pos:{s:0,l:0},bpm:92,run:0,off:0,t:0,skip:[]};
+const S={song:store.get('song','ej-1'),tr:0,pos:{s:0,l:0},bpm:92,run:0,off:0,t:0,skip:[],qi:'',qo:0};
 S.skip=store.get('skip.'+S.song,[]);
 // partes que se saltean (índices de sección); si se saltearan todas, no se saltea ninguna
 const skipSet=()=>{const k=new Set((S.skip||[]).map(Number));return parsed&&parsed.secs.every((_,i)=>k.has(i))?new Set():k};
@@ -1657,6 +1692,7 @@ function schedClicks(){
 }
 setInterval(schedClicks,25);
 function updateTransport(){
+  renderNow();
   $('#bpmLbl').textContent=S.bpm;$('#bpmLbl2').textContent=S.bpm;
   const p=$('#playBtn');p.classList.toggle('on',!!S.run);p.textContent=S.run?'■ Parar':'▶ Contar';
   const nb=beatsOf();if(nb!==nbShown){nbShown=nb;$('#beats').innerHTML='<i></i>'.repeat(nb)}
@@ -1675,7 +1711,9 @@ function tick(){
   if(parsed&&TL.ev.length){
     const e=curBeat(),i=evAt(e),v=TL.ev[i];
     if(S.run&&v&&(v.si!==S.pos.s||v.li!==S.pos.l)){S.pos={s:v.si,l:v.li};if(view==='sheet')markPos(true)}
-    if(S.run&&e>=TL.total&&(Date.now()-S.run)>2000){S.run=0;updateTransport()}
+    if(S.run&&e>=TL.total&&(Date.now()-S.run)>2000){
+      const late=Date.now()-(S.run+(CI()+TL.total-S.off)*60000/S.bpm);S.run=0;updateTransport();
+      if(late<5000)songEnd()} // si terminó hace rato (entró tarde a la sala) no se pasa de tema
     if(view==='tl')tlFrame(e,i);
   }
   requestAnimationFrame(tick);
@@ -1724,8 +1762,8 @@ function renderHome(){
   if(cur)$('#hrTitle').textContent=cur.title||'Sin título';
   const q=$('#hq').value.trim().toLowerCase();
   const list=sortedSongs(allSongs().filter(s=>!q||(String(s.title)+' '+String(s.artist||'')).toLowerCase().includes(q)));
-  $('#homeList').innerHTML=list.length?list.map(({s,ver})=>`<div class="hitem"><button class="t" data-act="open" data-id="${esc(s.id)}"><span class="kb">${esc(keyOf(s))}</span><span><b>${esc(s.title||'Sin título')}${ver?`<span class="vtag">versión ${ver}</span>`:''}</b><small>${esc([s.artist,clamp(store.get('bpm.'+s.id,s.bpm||90),30,260)+' bpm',starTxt(s),s.id.startsWith('lc-')?'solo en este dispositivo':''].filter(Boolean).join(' · '))}</small></span></button><button data-act="edit" data-id="${esc(s.id)}">${s.builtin?'Copiar':'Editar'}</button>${`<button class="delb" data-act="ldel" data-id="${esc(s.id)}" aria-label="Borrar ${esc(s.title||'canción')}" title="Borrar"><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true" fill="currentColor"><path d="M7 2h6l1 2h4v2H2V4h4zM4 7h12l-1 11H5z"/></svg></button>`}</div>`).join(''):`<p class="empty">No hay canciones que coincidan.</p>`;
-  $('#homeNote').textContent=$('#libNote').textContent;
+  $('#homeList').innerHTML=list.length?list.map(({s,ver})=>`<div class="hitem"><button class="t" data-act="open" data-id="${esc(s.id)}"><span class="kb">${esc(keyOf(s))}</span><span><b>${esc(s.title||'Sin título')}${ver?`<span class="vtag">versión ${ver}</span>`:''}</b><small>${esc([s.artist,clamp(store.get('bpm.'+s.id,s.bpm||90),30,260)+' bpm',starTxt(s),s.id.startsWith('lc-')?'solo en este dispositivo':''].filter(Boolean).join(' · '))}</small></span></button><button class="addq" data-act="qput" data-id="${esc(s.id)}" aria-label="Sumar ${esc(s.title||'canción')} a la lista">+ Lista</button><button data-act="edit" data-id="${esc(s.id)}">${s.builtin?'Copiar':'Editar'}</button>${`<button class="delb" data-act="ldel" data-id="${esc(s.id)}" aria-label="Borrar ${esc(s.title||'canción')}" title="Borrar"><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true" fill="currentColor"><path d="M7 2h6l1 2h4v2H2V4h4zM4 7h12l-1 11H5z"/></svg></button>`}</div>`).join(''):`<p class="empty">No hay canciones que coincidan.</p>`;
+  $('#homeNote').textContent=$('#libNote').textContent;renderQ();
 }
 const showHome=v=>{$('#home').hidden=!v;if(v){$('#homeMain').hidden=false;$('#homeSongs').hidden=true;renderHome()}};
 /* ---------- afinador ---------- */
@@ -1781,6 +1819,7 @@ async function saveSong(e){
       const i=dbSongs.findIndex(s=>s.id===id),ns={...o,k,id,...(editing&&editing.r?{r:editing.r}:{})};if(i>=0)dbSongs[i]=ns;else dbSongs.push(ns)}
     else{const k=editing&&editing.k?editing.k:rid();id='lc-'+k;localSongs=localSongs.filter(s=>s.id!==id).concat([{...o,k,id}]);store.set('songs',localSongs)}
   }catch(err){$('#edMsg').textContent='No se pudo guardar. Revisá tu conexión a internet y probá de nuevo.';return}
+  if(room&&S.run&&id!==S.song&&!id.startsWith('lc-')){hideAll();qAdd([{s:id,t:o.title,a:o.artist}]);renderLib();act('list');qMsg(`Guardé «${o.title}» y lo sumé a la lista, sin cortar lo que suena.`);return}
   hideAll();showHome(false);S.song=id;S.skip=store.get('skip.'+id,[]);S.tr=0;S.pos={s:0,l:0};S.bpm=o.bpm;S.run=0;resetMetro();vc();touch();render();scrollTo(0,0);
 }
 const vc=()=>{for(const k in vcache)delete vcache[k]};
@@ -2055,7 +2094,7 @@ function applyLyrics(){
 
 /* ---------- sala ---------- */
 let FB=null,uid='',roomUnsub=null,peersUnsub=null,hbTimer=0,nick=store.get('nick','');
-const packS=()=>({song:S.song,tr:S.tr,pos:S.pos,bpm:S.bpm,run:S.run,off:S.off,t:S.t,skip:S.skip||[]});
+const packS=()=>({song:S.song,tr:S.tr,pos:S.pos,bpm:S.bpm,run:S.run,off:S.off,t:S.t,skip:S.skip||[],qi:S.qi||'',qo:S.qo||0});
 const peerRef=()=>FB.doc(FB.db,'rooms',roomCode,'peers',uid);
 function beat(){if(room&&FB)FB.setDoc(peerRef(),{i:inst,n:String(nick||'').slice(0,30),at:Date.now()}).catch(()=>{})}
 function broadcast(lead){
@@ -2069,9 +2108,108 @@ function adopt(s){
   S.pos={s:clamp(s.pos&&s.pos.s,0,999),l:clamp(s.pos&&s.pos.l,0,9999)};
   S.bpm=clamp(s.bpm,30,260);S.run=Number.isFinite(+s.run)?+s.run:0;S.off=Math.max(0,Number(s.off)||0);S.t=+s.t;
   S.skip=Array.isArray(s.skip)?s.skip.map(Number).filter(n=>n>=0&&n<999).slice(0,200):[];
+  S.qi=String(s.qi||'').slice(0,40);S.qo=Number(s.qo)||0;
   if(S.run!==oldRun)resetMetro();
   if(S.song!==oldSong||S.tr!==oldTr||JSON.stringify(S.skip)!==oldSk)render();else updateTransport();
   if(view==='sheet')markPos(true);
+  renderQ();
+}
+/* ---------- lista ----------
+   Sin sala vive en este dispositivo. En una sala vive en rooms/{código}: q = {id:{s,t,a,by,o}} (o = orden) y qa = arrancar solo.
+   Cada tema es una clave aparte del mapa, así dos personas pueden sumar a la vez sin pisarse.
+   Qué tema de la lista suena (qi, y su orden qo) viaja con el resto del estado de la sala.
+   Las listas guardadas son documentos "lista-…" de songs, para no tocar las reglas de Firestore
+   (que piden los mismos campos que un tema); la biblioteca los separa por la clave. */
+let Q=store.get('q',{}),qAuto=!!store.get('qa',false),savedLists=[],qEndT=0;
+if(!Q||typeof Q!=='object'||Array.isArray(Q))Q={};
+S.qi=store.get('qi','');S.qo=+store.get('qo',0)||0;
+const qList=()=>Object.entries(Q).filter(([,v])=>v&&typeof v==='object'&&v.s).map(([id,v])=>({id,s:String(v.s),t:String(v.t||''),a:String(v.a||''),by:String(v.by||''),o:+v.o||0})).sort((a,b)=>a.o-b.o||(a.id<b.id?-1:1));
+const qCur=()=>qList().find(x=>x.id===S.qi);
+const qMissing=x=>dbLoaded&&!findSong(x.s);
+function qNextItem(){const c=qCur(),L=qList(),i=c?L.indexOf(L.find(x=>x.id===c.id)):-1;return (c?L.slice(i+1):L.filter(x=>x.o>S.qo)).find(x=>!qMissing(x))}
+const qMsg=t=>{$('#qMsg').textContent=t};
+const rmRef=()=>FB.doc(FB.db,'rooms',roomCode);
+// patch: {id:tema} para sumar o cambiar, {id:null} para sacar
+function qPatch(patch){
+  if(room&&FB){const q={};for(const k in patch)q[k]=patch[k]===null?FB.deleteField():patch[k];
+    return FB.setDoc(rmRef(),{q,at:Date.now()},{merge:true}).then(()=>true,()=>{qMsg('No se pudo cambiar la lista. Revisá tu conexión.');return false})}
+  for(const k in patch){if(patch[k]===null)delete Q[k];else Q[k]={...Q[k],...patch[k]}}
+  store.set('q',Q);renderQ();return Promise.resolve(true);
+}
+const QMAX=200;
+function qAdd(items){
+  const L=qList();let o=Math.max(Date.now(),L.length?L[L.length-1].o+1:0)+Math.random();const patch={};
+  items.slice(0,Math.max(0,QMAX-L.length)).forEach(x=>{patch['q'+rid()]={s:x.s,t:String(x.t||'').slice(0,120),a:String(x.a||'').slice(0,120),by:String(nick||'').slice(0,30),o:o++}});
+  return Object.keys(patch).length?qPatch(patch):Promise.resolve(false);
+}
+async function qPut(el){
+  const s=findSong(el.dataset.id);if(!s)return;
+  const say=t=>{el.textContent=t;el.classList.toggle('ok',t==='✓ Sumada');clearTimeout(el._t);el._t=setTimeout(()=>{el.textContent='+ Lista';el.classList.remove('ok')},1800)};
+  if(room&&String(s.id).startsWith('lc-')){say('Solo en tu dispositivo');return}
+  const ok=qAdd([{s:s.builtin?s.id:(s.of||s.id),t:s.title,a:s.artist}]);
+  say(qList().length>=QMAX&&!room?'Lista llena':'✓ Sumada');if(!await ok)say('No se pudo');
+}
+function qMove(id,d){const L=qList(),i=L.findIndex(x=>x.id===id),j=i+d;if(i<0||j<0||j>=L.length)return;
+  // se manda el tema entero: si otro lo sacó justo, no queda un renglón vacío
+  const f=(x,o)=>({s:x.s,t:x.t,a:x.a,by:x.by,o});qPatch({[L[i].id]:f(L[i],L[j].o),[L[j].id]:f(L[j],L[i].o)})}
+function loadSong(s){S.song=s.id;S.skip=store.get('skip.'+s.id,[]);S.tr=0;S.pos={s:0,l:0};S.off=0;S.bpm=clamp(store.get('bpm.'+s.id,s.bpm||90),30,260);S.run=0;resetMetro()}
+const qAt=x=>{S.qi=x?x.id:'';S.qo=x?x.o:0;store.set('qi',S.qi);store.set('qo',S.qo)};
+function qPlay(x,go){
+  const s=x&&findSong(x.s);if(!s)return false;
+  loadSong(s);qAt(x);render();
+  if(go){S.off=lineStart(S.pos.s,S.pos.l);S.run=Date.now()+2500} // margen para que llegue a todos antes de la cuenta
+  resetMetro();touch();updateTransport();renderQ();scrollTo(0,0);return true;
+}
+// terminó el tema: en una sala lo pasa uno solo; si ese no responde (pantalla apagada), sigue el próximo
+function songEnd(){
+  const c=qCur(),on=c&&(findSong(c.s)||{}).id===S.song;
+  if(!on&&!room)return; // practicando solo un tema fuera de la lista: no se salta a otro
+  if(!qNextItem())return;
+  const t0=S.t,ids=room?lastPeers.filter(p=>Date.now()-(+p.at||0)<70000).map(p=>p.id).concat(uid).filter((v,i,a)=>a.indexOf(v)===i).sort():[uid];
+  setTimeout(()=>{if(S.t===t0&&!S.run)qPlay(qNextItem(),qAuto)},ids.indexOf(uid)*1500);
+}
+function setQAuto(v){
+  if(room&&FB)FB.setDoc(rmRef(),{qa:v,at:Date.now()},{merge:true}).catch(()=>qMsg('No se pudo cambiar. Revisá tu conexión.'));
+  else{qAuto=v;store.set('qa',v);renderQ()}
+}
+function qRoomIn(d){Q=d.q&&typeof d.q==='object'?d.q:{};qAuto=!!d.qa;renderQ()}
+function qRoomOut(){Q=store.get('q',{})||{};qAuto=!!store.get('qa',false);S.qi=store.get('qi.solo','');S.qo=+store.get('qo.solo',0)||0;store.set('qi',S.qi);store.set('qo',S.qo);renderQ()}
+function renderQ(){
+  const L=qList(),c=qCur(),i=c?L.findIndex(x=>x.id===c.id):-1,nx=qNextItem();
+  if(c&&c.o!==S.qo)S.qo=c.o;
+  const name=x=>(findSong(x.s)||{}).title||x.t||'Sin título';
+  $('#qbar').hidden=!L.length&&!room;renderNow();
+  $('#qbPos').textContent=i>=0?`${i+1} de ${L.length}`:L.length?`Lista (${L.length})`:'Lista';
+  $('#qbNext').textContent=nx?'Sigue: '+name(nx):L.length?'Es el último':'Todavía vacía';
+  $('#qbBtn').hidden=$('#qNextBtn').hidden=!nx;$('#qbBtn').textContent=$('#qNextBtn').textContent=i>=0?'Siguiente ›':'Empezar ›';
+  document.querySelectorAll('.qbtn').forEach(b=>b.textContent=L.length?`Lista (${L.length})`:'Lista');
+  document.querySelector('.qsum').textContent=L.length?`${L.length} ${L.length===1?'tema':'temas'}${nx?' · sigue '+name(nx):''}`:'Armá el orden de los temas. En una sala, todos pueden sumar canciones.';
+  if(!$('#ovList').classList.contains('show'))return;
+  $('#qWho').textContent=room?`Lista de la sala ${roomCode.toUpperCase()}: todos la ven y cualquiera puede sumar, ordenar o sacar temas.`:'Entrá a una sala para que tus amigos también puedan sumar temas.';
+  $('#qmPlay').setAttribute('aria-pressed',!qAuto);$('#qmAuto').setAttribute('aria-pressed',qAuto);
+  $('#qmHelp').textContent=qAuto?'El próximo tema entra solo, con la cuenta de dos compases.':'El próximo tema aparece en pantalla y arranca cuando alguien toca Contar.';
+  $('#qItems').innerHTML=L.length?L.map((x,n)=>`<div class="qi${n===i?' on':i>=0&&n<i?' past':''}"><button class="t" data-act="qgo" data-id="${esc(x.id)}"${n===i?' aria-current="true"':''}><i>${n+1}</i><span><b>${esc(name(x))}</b><small>${esc([qMissing(x)?'ya no está en la biblioteca':x.a,x.by&&'la sumó '+x.by].filter(Boolean).join(' · '))}</small></span></button><button class="sq" data-act="qup" data-id="${esc(x.id)}" aria-label="Subir ${esc(name(x))}"${n?'':' disabled'}>↑</button><button class="sq" data-act="qdown" data-id="${esc(x.id)}" aria-label="Bajar ${esc(name(x))}"${n<L.length-1?'':' disabled'}>↓</button><button class="sq" data-act="qdel" data-id="${esc(x.id)}" aria-label="Sacar ${esc(name(x))}">✕</button></div>`).join(''):'<p class="empty" style="padding:16px 0">Todavía no hay temas. Tocá «Sumar canciones» y elegí «+ Lista» en las que quieras.</p>';
+  $('#qClear').hidden=$('#qSaveBox').hidden=!L.length;
+  $('#qSaved').innerHTML=savedLists.length?savedLists.map(l=>`<div class="item"><span style="flex:1"><b>${esc(l.title)}</b><br><small class="status">${esc(l.items.length+(l.items.length===1?' tema: ':' temas: ')+l.items.map(x=>x.t).join(', ').slice(0,90))}</small></span><button data-act="qload" data-id="${esc(l.k)}">Sumar toda</button><button class="delb" data-act="qldel" data-id="${esc(l.k)}" aria-label="Borrar la lista ${esc(l.title)}">✕</button></div>`).join(''):'<p class="status">Todavía no guardaste ninguna.</p>';
+}
+// mientras suena un tema se puede buscar y sumar otro sin cortarlo
+function renderNow(){const s=S.run&&findSong(S.song);$('#hNow').hidden=!s;if(s)$('#hNow').textContent='♪ Sonando: '+(s.title||'Sin título')+' · volver'}
+// cambiar de tema con uno sonando pide un segundo toque (en la sala se corta para todos)
+function cutOk(el,txt){
+  if(!S.run||el.dataset.sure)return true;
+  const m=el.querySelector('small')||el,o=m.textContent;el.dataset.sure='1';m.classList.add('warn');m.textContent=txt;
+  setTimeout(()=>{if(el.isConnected&&el.dataset.sure){delete el.dataset.sure;m.classList.remove('warn');m.textContent=o;renderQ()}},4000);return false}
+// primer toque arma, segundo confirma
+function twice(el,txt){if(el.classList.contains('armed'))return true;const o=el.textContent;el.classList.add('armed');el.textContent=txt;setTimeout(()=>{if(el.isConnected&&el.classList.contains('armed')){el.classList.remove('armed');el.textContent=o}},4000);return false}
+async function qSave(){
+  const title=$('#qName').value.trim().slice(0,60),L=qList(),its=L.filter(x=>!x.s.startsWith('lc-')).map(x=>({s:x.s,t:x.t,a:x.a}));
+  if(!title){qMsg('Ponele un nombre a la lista.');$('#qName').focus();return}
+  if(!dbNS){qMsg('Sin conexión con el servidor: probá en un rato.');return}
+  if(!its.length){qMsg('Estos temas están solo en tu dispositivo, no se pueden guardar en una lista compartida.');return}
+  const old=savedLists.find(l=>l.u===uid&&l.title.toLowerCase()===title.toLowerCase()),k=old?old.k:'lista-'+rid();
+  try{await dbNS.doc('songs/'+k).set({k,title,artist:'',bpm:90,beats:4,key:'',text:'',items:its,u:uid,at:Date.now()});$('#qName').value='';
+    qMsg(`Guardé «${title}»`+(its.length<L.length?`, sin ${L.length-its.length} que están solo en tu dispositivo.`:'.'))}
+  catch(e){qMsg('No se pudo guardar la lista. Revisá tu conexión.')}
 }
 async function joinRoom(code){
   code=String(code||'').toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,12);
@@ -2081,11 +2219,15 @@ async function joinRoom(code){
   roomMsg('Entrando…');
   try{
     await leaveRoom(true);
+    if(!room){store.set('qi.solo',S.qi);store.set('qo.solo',S.qo)}
+    const mine=Object.fromEntries(Object.entries(Q).filter(([,v])=>v&&!String(v.s).startsWith('lc-')).map(([k,v])=>[k,{...v,by:nick}]));
     const rref=FB.doc(FB.db,'rooms',code),snap=await FB.getDoc(rref),cur=snap.exists()&&snap.data().s;
     roomCode=code;room={code};
-    if(!cur||!Number.isFinite(+cur.t)){S.t=Date.now();await FB.setDoc(rref,{s:packS(),at:Date.now()},{merge:true})}
-    else adopt(cur);
-    roomUnsub=FB.onSnapshot(rref,d=>{
+    if(!cur||!Number.isFinite(+cur.t)){S.t=Date.now();await FB.setDoc(rref,{s:packS(),q:mine,qa:qAuto,at:Date.now()},{merge:true});qRoomIn({q:mine,qa:qAuto})} // sala nueva: arranca con la lista del que la crea
+    else{qRoomIn(snap.data());adopt(cur)}
+    // con los cambios de metadatos: si llega algo de otro mientras se guarda un cambio propio, se toma apenas termina
+    roomUnsub=FB.onSnapshot(rref,{includeMetadataChanges:true},d=>{
+      if(d.exists())qRoomIn(d.data());
       if(d.metadata.hasPendingWrites||!d.exists())return;
       const s=d.data().s;if(s&&typeof s==='object'&&Number.isFinite(+s.t)&&+s.t!==S.t)adopt(s);
     },()=>roomMsg('Se cortó la conexión con la sala.'));
@@ -2097,7 +2239,8 @@ async function joinRoom(code){
 async function leaveRoom(quiet){
   if(roomUnsub)roomUnsub();if(peersUnsub)peersUnsub();roomUnsub=peersUnsub=null;clearInterval(hbTimer);
   if(room&&FB)FB.deleteDoc(peerRef()).catch(()=>{});
-  room=null;lastPeers=[];
+  if(room){room=null;qRoomOut()}
+  lastPeers=[];
   if(!quiet){roomMsg('');renderRoom()}
 }
 addEventListener('pagehide',()=>{if(room&&FB)FB.deleteDoc(peerRef()).catch(()=>{})});
@@ -2170,7 +2313,22 @@ function act(a,el){
     case'edit':openEditor(findSong(el.dataset.id));break;
     case'del':delSong();break;
     case'ldel':listDel(el);break;
-    case'open':{const s=findSong(el.dataset.id);if(!s)break;S.song=s.id;S.skip=store.get('skip.'+s.id,[]);S.tr=0;S.pos={s:0,l:0};S.off=0;S.bpm=clamp(store.get('bpm.'+s.id,s.bpm||90),30,260);S.run=0;resetMetro();touch();render();hideAll();showHome(false);scrollTo(0,0);break}
+    case'list':hideAll();qMsg('');show('#ovList');renderQ();break;
+    case'qput':qPut(el);break;
+    case'qadd':hideAll();showHome(true);act('songs');break;
+    case'qgo':{const x=qList().find(v=>v.id===el.dataset.id);if(x&&cutOk(el,'Está sonando un tema: tocá de nuevo para cortarlo')&&qPlay(x,false)){hideAll();showHome(false)}break}
+    case'qnext':{const x=qNextItem();if(x&&cutOk(el,'¿Cortar?')&&(delete el.dataset.sure,el.classList.remove('warn'),qPlay(x,false))){hideAll();showHome(false)}break}
+    case'qup':qMove(el.dataset.id,-1);break;
+    case'qdown':qMove(el.dataset.id,1);break;
+    case'qdel':qPatch({[el.dataset.id]:null});break;
+    case'qclear':if(twice(el,'¿Vaciar la lista?')){el.classList.remove('armed');el.textContent='Vaciar';qPatch(Object.fromEntries(Object.keys(Q).map(k=>[k,null])))}break;
+    case'qmode':setQAuto(el.dataset.v==='1');break;
+    case'qsave':qSave();break;
+    case'qload':{const l=savedLists.find(v=>v.k===el.dataset.id);if(l){qMsg('');qAdd(l.items).then(ok=>{if(ok)qMsg(`Sumé «${l.title}» a la lista.`)})}break}
+    case'qldel':if(twice(el,'¿Borrar?'))dbNS.doc('songs/'+el.dataset.id).delete().catch(()=>qMsg('No se pudo borrar.'));break;
+    case'open':{const s=findSong(el.dataset.id);if(!s)break;
+      if(!cutOk(el,room?'Está sonando un tema: tocá de nuevo para cortarlo para todos, o usá «+ Lista»':'Está sonando un tema: tocá de nuevo para cortarlo'))break;
+      loadSong(s);touch();render();hideAll();showHome(false);scrollTo(0,0);break}
     case'create':{const al='abcdefghjkmnpqrstuvwxyz23456789';let c='';for(let i=0;i<4;i++)c+=al[Math.floor(Math.random()*al.length)];joinRoom(c);break}
     case'join':joinRoom($('#codeIn').value);break;
     case'leave':leaveRoom();break;
@@ -2212,7 +2370,9 @@ fbReady.then(async F=>{
   dbNS.collection('songs').onSnapshot(snap=>{
     clearTimeout(timer);
     const before=JSON.stringify(findSong(S.song)||null);
-    dbSongs=snap.docs.map(x=>x.data()).filter(s=>s&&typeof s.text==='string'&&typeof s.k==='string').map(s=>({...s,id:'db-'+s.k}));
+    const all=snap.docs.map(x=>x.data());
+    savedLists=all.filter(l=>l&&typeof l.k==='string'&&l.k.startsWith('lista-')&&Array.isArray(l.items)).map(l=>({k:l.k,u:l.u,title:String(l.title||'Sin nombre'),items:l.items.filter(x=>x&&x.s).slice(0,200).map(x=>({s:String(x.s),t:String(x.t||''),a:String(x.a||'')}))})).sort((a,b)=>a.title.localeCompare(b.title,'es'));
+    dbSongs=all.filter(s=>s&&typeof s.text==='string'&&typeof s.k==='string'&&!s.k.startsWith('lista-')).map(s=>({...s,id:'db-'+s.k}));
     dbSongs.sort((a,b)=>String(a.title).localeCompare(String(b.title),'es'));
     if(!snap.metadata||!snap.metadata.fromCache)dbLoaded=true;
     if(JSON.stringify(findSong(S.song)||null)!==before){vc();render()}
@@ -2225,7 +2385,7 @@ fbReady.then(async F=>{
 <script type="module">
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
 import {getAuth,signInAnonymously} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
-import {initializeFirestore,doc,getDoc,setDoc,deleteDoc,collection,onSnapshot} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+import {initializeFirestore,doc,getDoc,setDoc,deleteDoc,deleteField,collection,onSnapshot} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 const app=initializeApp({
   apiKey:"AIzaSyAZDT-HQphVbe7l5QjiV_wdiB-eH5kOEIM",
   authDomain:"skore-1d458.firebaseapp.com",
@@ -2234,7 +2394,7 @@ const app=initializeApp({
   messagingSenderId:"18960030327",
   appId:"1:18960030327:web:cf5af2fae73e29a086c472"
 });
-window.SKFB={auth:getAuth(app),db:initializeFirestore(app,{}),signInAnonymously,doc,getDoc,setDoc,deleteDoc,collection,onSnapshot};
+window.SKFB={auth:getAuth(app),db:initializeFirestore(app,{}),signInAnonymously,doc,getDoc,setDoc,deleteDoc,deleteField,collection,onSnapshot};
 dispatchEvent(new Event('skfb'));
 </script>
 </body>
