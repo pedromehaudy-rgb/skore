@@ -291,7 +291,7 @@ label{display:block;font-size:14px;color:var(--mute);margin:12px 0 4px}
 </style>
 <section class="home" id="home" aria-label="Inicio">
   <div class="hwrap">
-    <div class="hhead"><h1 class="brand">Skore<i>.</i></h1><button data-act="room">Tocar juntos</button></div>
+    <div class="hhead"><h1 class="brand">Skore<i>.</i></h1><button class="roombtn" id="hRoom" data-act="room">Tocar juntos</button></div>
     <div class="band" aria-hidden="true"><i></i><svg width="24" height="24" viewBox="0 0 26 26"><g stroke="#f2a900" stroke-width="2" stroke-linecap="round"><path d="M13 1v4M13 21v4M1 13h4M21 13h4M4.5 4.5l2.8 2.8M18.7 18.7l2.8 2.8M4.5 21.5l2.8-2.8M18.7 7.3l2.8-2.8"/></g><circle cx="13" cy="13" r="5.5" fill="#f2a900"/></svg><i></i></div>
     <div id="homeMain" class="hmain">
       <button class="tile big" data-act="songs"><svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg><b>Buscar canciones</b><small>Tu biblioteca, con cada tema adaptado a tu instrumento.</small></button>
@@ -2159,7 +2159,7 @@ function applyLyrics(){
 let FB=null,uid='',roomUnsub=null,peersUnsub=null,hbTimer=0,nick=store.get('nick','');
 const packS=()=>({song:S.song,tr:S.tr,pos:S.pos,bpm:S.bpm,run:S.run,off:S.off,t:S.t,skip:S.skip||[],qi:S.qi||'',qo:S.qo||0,jam:S.song==='jam'?{p:JAM.p,b:JAM.b}:null});
 const peerRef=()=>FB.doc(FB.db,'rooms',roomCode,'peers',uid);
-function beat(){if(room&&FB)FB.setDoc(peerRef(),{i:inst,n:String(nick||'').slice(0,30),at:Date.now()}).catch(()=>{})}
+function beat(){if(room)store.set('sala',{c:roomCode,at:Date.now()});if(room&&FB)FB.setDoc(peerRef(),{i:inst,n:String(nick||'').slice(0,30),at:Date.now()}).catch(()=>{})}
 function broadcast(lead){
   if(!room||!FB)return;
   if(lead)FB.setDoc(FB.doc(FB.db,'rooms',roomCode),{s:packS(),at:Date.now()},{merge:true}).catch(()=>{});
@@ -2209,16 +2209,17 @@ function qAdd(items){
 }
 async function qPut(el){
   const s=findSong(el.dataset.id);if(!s)return;
-  const say=t=>{el.textContent=t;el.classList.toggle('ok',t==='✓ Sumada');clearTimeout(el._t);el._t=setTimeout(()=>{el.textContent='+ Lista';el.classList.remove('ok')},1800)};
+  const say=t=>{el.textContent=t;el.classList.toggle('ok',t[0]==='✓');clearTimeout(el._t);el._t=setTimeout(()=>{el.textContent='+ Lista';el.classList.remove('ok')},1800)};
+  if(back){say('Volviendo a la sala…');return}
   if(room&&String(s.id).startsWith('lc-')){say('Solo en tu dispositivo');return}
   const ok=qAdd([{s:s.builtin?s.id:(s.of||s.id),t:s.title,a:s.artist}]);
-  say(qList().length>=QMAX&&!room?'Lista llena':'✓ Sumada');if(!await ok)say('No se pudo');
+  say(qList().length>=QMAX&&!room?'Lista llena':room?'✓ Sumada':'✓ Sumada (sin sala)');if(!await ok)say('No se pudo');
 }
 function qMove(id,d){const L=qList(),i=L.findIndex(x=>x.id===id),j=i+d;if(i<0||j<0||j>=L.length)return;
   // se manda el tema entero: si otro lo sacó justo, no queda un renglón vacío
   const f=(x,o)=>({s:x.s,t:x.t,a:x.a,by:x.by,o});qPatch({[L[i].id]:f(L[i],L[j].o),[L[j].id]:f(L[j],L[i].o)})}
 function loadSong(s){S.song=s.id;S.skip=store.get('skip.'+s.id,[]);S.tr=0;S.pos={s:0,l:0};S.off=0;S.bpm=clamp(store.get('bpm.'+s.id,s.bpm||90),30,260);S.run=0;resetMetro()}
-const qAt=x=>{S.qi=x?x.id:'';S.qo=x?x.o:0;store.set('qi',S.qi);store.set('qo',S.qo)};
+const qAt=x=>{S.qi=x?x.id:'';S.qo=x?x.o:0;if(!room){store.set('qi',S.qi);store.set('qo',S.qo)}};
 function qPlay(x,go){
   const s=x&&findSong(x.s);if(!s)return false;
   loadSong(s);qAt(x);render();
@@ -2238,7 +2239,7 @@ function setQAuto(v){
   else{qAuto=v;store.set('qa',v);renderQ()}
 }
 function qRoomIn(d){Q=d.q&&typeof d.q==='object'?d.q:{};qAuto=!!d.qa;renderQ()}
-function qRoomOut(){Q=store.get('q',{})||{};qAuto=!!store.get('qa',false);S.qi=store.get('qi.solo','');S.qo=+store.get('qo.solo',0)||0;store.set('qi',S.qi);store.set('qo',S.qo);renderQ()}
+function qRoomOut(){Q=store.get('q',{})||{};qAuto=!!store.get('qa',false);S.qi=store.get('qi','');S.qo=+store.get('qo',0)||0;renderQ()}
 function renderQ(){
   const L=qList(),c=qCur(),i=c?L.findIndex(x=>x.id===c.id):-1,nx=qNextItem();
   if(c&&c.o!==S.qo)S.qo=c.o;
@@ -2294,7 +2295,6 @@ async function joinRoom2(code){
   roomMsg('Entrando…');
   try{
     await leaveRoom(true);
-    if(!room){store.set('qi.solo',S.qi);store.set('qo.solo',S.qo)}
     const mine=Object.fromEntries(Object.entries(Q).filter(([,v])=>v&&!String(v.s).startsWith('lc-')).map(([k,v])=>[k,{...v,by:nick}]));
     const rref=FB.doc(FB.db,'rooms',code),snap=await inTime(FB.getDoc(rref).catch(async e=>{if(e&&e.code!=='unavailable')throw e;await new Promise(k=>setTimeout(k,1500));return FB.getDoc(rref)}),25000),cur=snap.exists()&&snap.data().s;
     roomCode=code;room={code};
@@ -2308,7 +2308,7 @@ async function joinRoom2(code){
     },()=>roomMsg('Se cortó la conexión con la sala.'));
     peersUnsub=FB.onSnapshot(FB.collection(FB.db,'rooms',code,'peers'),qs=>{lastPeers=qs.docs.map(x=>({id:x.id,...x.data()}));renderRoom()},()=>{});
     beat();hbTimer=setInterval(beat,20000);
-    roomMsg('');renderRoom();
+    back='';store.set('sala',{c:code,at:Date.now()});roomMsg('');renderRoom();
   }catch(e){room=null;roomMsg('No se pudo entrar a la sala ('+String(e&&(e.code||e.message)||'error').slice(0,60)+'). Probá de nuevo en un rato.');renderRoom()}
 }
 async function leaveRoom(quiet){
@@ -2319,6 +2319,18 @@ async function leaveRoom(quiet){
   if(!quiet){roomMsg('');renderRoom()}
 }
 addEventListener('pagehide',()=>{if(room&&FB)FB.deleteDoc(peerRef()).catch(()=>{})});
+// al volver de la pantalla bloqueada u otra app
+addEventListener('pageshow',e=>{if(e.persisted)beat()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)beat()});
+/* si el celular recarga la página, se vuelve solo a la sala (hasta 3 horas después) */
+let back='';
+async function rejoin(){
+  const s=store.get('sala',null);
+  if(!s||!s.c||Date.now()-(+s.at||0)>3*3600e3||/^#sala=/i.test(location.hash))return;
+  back=String(s.c);renderRoom();
+  while(back&&!room){$('#nickIn').value=$('#nickIn').value||nick;if(!joining)await joinRoom(back);if(back&&!room)await new Promise(k=>setTimeout(k,5000))}
+  back='';renderRoom();
+}
 /* entrar por link o QR: …/skore/#sala=abcd */
 const roomLink=()=>location.href.split(/[?#]/)[0]+'#sala='+roomCode;
 let qrFor='';
@@ -2331,7 +2343,7 @@ function renderQR(){
 }
 async function joinFromLink(){
   const m=/^#sala=([a-z0-9]{1,12})$/i.exec(location.hash);if(!m)return;
-  const code=m[1].toLowerCase();
+  const code=m[1].toLowerCase();back='';
   history.replaceState(null,'',location.pathname+location.search);
   if(room&&roomCode===code)return;
   hideAll();$('#nickIn').value=nick;$('#codeIn').value=code.toUpperCase();renderRoom();show('#ovRoom');
@@ -2347,6 +2359,7 @@ function renderRoom(){
   const now=Date.now(),ps=lastPeers.filter(p=>now-(+p.at||0)<70000||p.id===uid);
   const b=$('#roomBtn');b.classList.toggle('on',!!room);
   b.textContent=room?`Sala ${roomCode.toUpperCase()} · ${Math.max(1,ps.length)}`:'Sala';
+  $('#hRoom').classList.toggle('on',!!room);$('#hRoom').textContent=room?b.textContent:back?`Volviendo a ${back.toUpperCase()}…`:'Tocar juntos';
   $('#roomOff').hidden=!!room;$('#roomOn').hidden=!room;
   $('#status').textContent=room?`En la sala ${roomCode.toUpperCase()}: lo que marque cualquiera lo ven todos. Flechas o pedal para avanzar.`:'Tocá un acorde o usá las flechas (sirve un pedal Bluetooth) para moverte.';
   if(!room){$('#peers').innerHTML='';return}
@@ -2457,13 +2470,13 @@ function act(a,el){
     case'open':{const s=findSong(el.dataset.id);if(!s)break;
       if(!cutOk(el,room?'Está sonando un tema: tocá de nuevo para cortarlo para todos, o usá «+ Lista»':'Está sonando un tema: tocá de nuevo para cortarlo'))break;
       loadSong(s);touch();render();hideAll();showHome(false);scrollTo(0,0);break}
-    case'create':{const al='abcdefghjkmnpqrstuvwxyz23456789';let c='';for(let i=0;i<4;i++)c+=al[Math.floor(Math.random()*al.length)];joinRoom(c);break}
-    case'join':joinRoom($('#codeIn').value);break;
+    case'create':{const al='abcdefghjkmnpqrstuvwxyz23456789';let c='';for(let i=0;i<4;i++)c+=al[Math.floor(Math.random()*al.length)];back='';joinRoom(c);break}
+    case'join':back='';joinRoom($('#codeIn').value);break;
     case'arrgo':nick=$('#arrNick').value.trim().slice(0,30);store.set('nick',nick);inst=$('#arrInst').value;store.set('inst',inst);
       $('#arrive').hidden=true;hideAll();showHome(false);render();beat();break;
     case'sharelink':{const u=roomLink(),copy=()=>{try{navigator.clipboard.writeText(u).then(()=>roomMsg('Link copiado: pegalo en WhatsApp.'),()=>roomMsg('Copialo a mano: '+u))}catch(e){roomMsg('Copialo a mano: '+u)}};
       if(navigator.share)navigator.share({title:'Skore',text:'Entrá a tocar a la sala '+roomCode.toUpperCase(),url:u}).catch(e=>{if(e.name!=='AbortError')copy()});else copy();break}
-    case'leave':$('#arrive').hidden=true;leaveRoom();break;
+    case'leave':$('#arrive').hidden=true;back='';store.set('sala',null);leaveRoom();break;
     case'copycode':{const c=roomCode.toUpperCase();try{navigator.clipboard.writeText(c).then(()=>roomMsg('Código copiado.'),()=>roomMsg('Copialo a mano: '+c))}catch(e){roomMsg('Copialo a mano: '+c)}break}
   }
 }
@@ -2520,7 +2533,7 @@ fbReady.then(async F=>{
   },()=>{clearTimeout(timer);$('#libNote').textContent='No se pudo leer la biblioteca compartida.'});
   renderLib();renderRoom();
 });
-joinFromLink();
+rejoin();joinFromLink();
 }
 </script>
 <script type="module">
