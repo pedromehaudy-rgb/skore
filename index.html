@@ -2276,19 +2276,29 @@ async function qSave(){
     qMsg(`Guardé «${title}»`+(its.length<L.length?`, sin ${L.length-its.length} que están solo en tu dispositivo.`:'.'))}
   catch(e){qMsg('No se pudo guardar la lista. Revisá tu conexión.')}
 }
+// en el celular la conexión puede tardar varios segundos: se la espera en vez de dar error
+const waitFB=ms=>new Promise(r=>{const t0=Date.now();(function f(){if(FB&&uid)r(true);else if(Date.now()-t0>ms)r(false);else setTimeout(f,150)})()});
+const inTime=(p,ms)=>{let h;return Promise.race([p,new Promise((_,no)=>{h=setTimeout(()=>no({code:'demora'}),ms)})]).finally(()=>clearTimeout(h))};
+let joining=false;
 async function joinRoom(code){
+  if(joining)return;joining=true;
+  const bs=document.querySelectorAll('[data-act=create],[data-act=join]');bs.forEach(b=>b.disabled=true);
+  try{await joinRoom2(code)}finally{joining=false;bs.forEach(b=>b.disabled=false)}
+}
+async function joinRoom2(code){
   code=String(code||'').toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,12);
   if(!code){roomMsg('Escribí un código.');return}
-  if(!FB||!uid){roomMsg('No hay conexión con el servidor. Revisá internet y probá de nuevo.');return}
+  if(!FB||!uid){roomMsg('Conectando con el servidor…');
+    if(!await waitFB(30000)){roomMsg('No se pudo conectar con el servidor'+(fbErr?' ('+fbErr+')':'')+'. Fijate si tenés internet, recargá la página y probá de nuevo; si abriste el link desde WhatsApp o Instagram, abrilo en Chrome o Safari.');return}}
   nick=$('#nickIn').value.trim().slice(0,30);store.set('nick',nick);
   roomMsg('Entrando…');
   try{
     await leaveRoom(true);
     if(!room){store.set('qi.solo',S.qi);store.set('qo.solo',S.qo)}
     const mine=Object.fromEntries(Object.entries(Q).filter(([,v])=>v&&!String(v.s).startsWith('lc-')).map(([k,v])=>[k,{...v,by:nick}]));
-    const rref=FB.doc(FB.db,'rooms',code),snap=await FB.getDoc(rref),cur=snap.exists()&&snap.data().s;
+    const rref=FB.doc(FB.db,'rooms',code),snap=await inTime(FB.getDoc(rref).catch(async e=>{if(e&&e.code!=='unavailable')throw e;await new Promise(k=>setTimeout(k,1500));return FB.getDoc(rref)}),25000),cur=snap.exists()&&snap.data().s;
     roomCode=code;room={code};
-    if(!cur||!Number.isFinite(+cur.t)){S.t=Date.now();await FB.setDoc(rref,{s:packS(),q:mine,qa:qAuto,at:Date.now()},{merge:true});qRoomIn({q:mine,qa:qAuto})} // sala nueva: arranca con la lista del que la crea
+    if(!cur||!Number.isFinite(+cur.t)){S.t=Date.now();await inTime(FB.setDoc(rref,{s:packS(),q:mine,qa:qAuto,at:Date.now()},{merge:true}),20000);qRoomIn({q:mine,qa:qAuto})} // sala nueva: arranca con la lista del que la crea
     else{qRoomIn(snap.data());adopt(cur)}
     // con los cambios de metadatos: si llega algo de otro mientras se guarda un cambio propio, se toma apenas termina
     roomUnsub=FB.onSnapshot(rref,{includeMetadataChanges:true},d=>{
@@ -2299,7 +2309,7 @@ async function joinRoom(code){
     peersUnsub=FB.onSnapshot(FB.collection(FB.db,'rooms',code,'peers'),qs=>{lastPeers=qs.docs.map(x=>({id:x.id,...x.data()}));renderRoom()},()=>{});
     beat();hbTimer=setInterval(beat,20000);
     roomMsg('');renderRoom();
-  }catch(e){room=null;roomMsg('No se pudo entrar a la sala. Probá de nuevo en un rato.');renderRoom()}
+  }catch(e){room=null;roomMsg('No se pudo entrar a la sala ('+String(e&&(e.code||e.message)||'error').slice(0,60)+'). Probá de nuevo en un rato.');renderRoom()}
 }
 async function leaveRoom(quiet){
   if(roomUnsub)roomUnsub();if(peersUnsub)peersUnsub();roomUnsub=peersUnsub=null;clearInterval(hbTimer);
@@ -2326,7 +2336,6 @@ async function joinFromLink(){
   if(room&&roomCode===code)return;
   hideAll();$('#nickIn').value=nick;$('#codeIn').value=code.toUpperCase();renderRoom();show('#ovRoom');
   roomMsg('Entrando a la sala '+code.toUpperCase()+'…');
-  await fbReady;await fbLogin;
   await joinRoom(code);
   if(!room)return;
   $('#arrInst').innerHTML=INST.map(([k,n])=>`<option value="${k}"${k===inst?' selected':''}>${n}</option>`).join('');
@@ -2483,11 +2492,16 @@ render();renderLib();showHome(true);requestAnimationFrame(tick);
 let rzT=0;addEventListener('resize',()=>{clearTimeout(rzT);rzT=setTimeout(()=>{if(view==='tl')render()},250)});
 
 /* ---------- conexión ---------- */
-const fbReady=new Promise(r=>{if(window.SKFB)r(window.SKFB);else{addEventListener('skfb',()=>r(window.SKFB),{once:true});setTimeout(()=>r(window.SKFB||null),15000)}});
-const fbLogin=fbReady.then(async F=>{
-  const offline=()=>{$('#libNote').textContent='Sin conexión con el servidor: lo que agregues queda solo en este dispositivo.'};
-  if(!F){offline();return}
-  try{const cred=await F.signInAnonymously(F.auth);uid=cred.user.uid}catch(e){offline();return}
+let fbErr='';
+const offline=()=>{if(!FB)$('#libNote').textContent='Sin conexión con el servidor: lo que agregues queda solo en este dispositivo.'};
+setTimeout(offline,15000);
+addEventListener('skfberr',e=>{fbErr=e.detail||'no cargó'});
+const fbReady=new Promise(r=>{if(window.SKFB)r(window.SKFB);else addEventListener('skfb',()=>r(window.SKFB),{once:true})});
+fbReady.then(async F=>{
+  for(let w=1000;!uid;w=Math.min(w*2,15000)){
+    try{const cred=await F.signInAnonymously(F.auth);uid=cred.user.uid;fbErr=''}
+    catch(e){fbErr=String(e&&e.code||'no se pudo iniciar').slice(0,60);offline();await new Promise(k=>setTimeout(k,w))}
+  }
   FB=F;
   const ref=p=>F.doc(F.db,...p.split('/'));
   dbNS={collection:p=>({onSnapshot:(ok,err)=>F.onSnapshot(F.collection(F.db,p),s=>ok({docs:s.docs.map(x=>({data:()=>x.data()})),metadata:s.metadata}),err)}),
@@ -2510,9 +2524,13 @@ joinFromLink();
 }
 </script>
 <script type="module">
-import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
-import {getAuth,signInAnonymously} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
-import {initializeFirestore,doc,getDoc,setDoc,deleteDoc,deleteField,collection,onSnapshot} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+// si el celular pierde la red mientras carga, se reintenta en vez de quedar sin conexión
+const V='https://www.gstatic.com/firebasejs/10.12.2/firebase-';
+const load=async x=>{for(let n=0;;n++){
+  try{return await import(V+x+'.js'+(n&&x!=='app'?'?r='+n:''))} // con otra dirección, porque algunos navegadores recuerdan la falla
+  catch(e){dispatchEvent(new CustomEvent('skfberr',{detail:'no se pudo cargar'}));await new Promise(k=>setTimeout(k,Math.min(1000*2**n,15000)))}
+}};
+const [{initializeApp},{getAuth,signInAnonymously},{initializeFirestore,doc,getDoc,setDoc,deleteDoc,deleteField,collection,onSnapshot}]=await Promise.all(['app','auth','firestore'].map(load));
 const app=initializeApp({
   apiKey:"AIzaSyAZDT-HQphVbe7l5QjiV_wdiB-eH5kOEIM",
   authDomain:"skore-1d458.firebaseapp.com",
