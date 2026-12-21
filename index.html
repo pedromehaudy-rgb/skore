@@ -396,7 +396,7 @@ C*2   D   Em*0.5
     <div class="row" style="margin-top:12px"><button class="primary" data-act="adsave">Revisar y guardar</button><button id="adAud" data-act="adaud" hidden>Guardar audio (para afinar el detector)</button></div>
   </div>
   <p style="margin-top:16px"><button class="link2" data-act="adhand">O pegá el cifrado a mano</button></p>
-  <p class="status" style="font-size:.75em;opacity:.6">Detector versión 23</p>
+  <p class="status" style="font-size:.75em;opacity:.6">Detector versión 24</p>
 </div></div>
 
 <div class="ov" id="ovLyr"><div class="sheet" role="dialog" aria-label="Pegar letra">
@@ -901,19 +901,24 @@ function buildSong(res, lrc, meta = {}) {
   // la letra "de verdad" empieza en el primer grupo de 3 versos distintos, seguidos y con varias palabras
   const gaps = L.slice(1).map((x, i) => x.t - L[i].t).sort((a, c) => a - c), mg = gaps[Math.floor(gaps.length / 2)] || 4;
   const words = x => x.w.split(/\s+/).filter(Boolean).length;
+  const spt = i => (i + 1 < L.length ? L[i + 1].t : L[i].t + mg) - L[i].t; // lo mismo medido en tiempo (el redondeo a compás hace saltar 1-3)
   const sp = i => (i + 1 < L.length ? L[i + 1].b : b1 + 1) - L[i].b; // compases de cada verso: la letra de verdad va pareja, el pregón no
-  const real = i => i >= 0 && i + 2 < L.length && new Set([0, 1, 2].map(k => normW(L[i + k].w))).size === 3 &&
+  const real = i => i >= 0 && i + 2 < L.length && new Set([0, 1, 2].map(k => normW(L[i + k].w))).size >= (normW(L[i].w) === normW(L[i + 2].w) && i + 3 < L.length && normW(L[i + 3].w) !== normW(L[i + 1].w) ? 2 : 3) &&
     L[i + 1].t - L[i].t <= mg * 1.6 && L[i + 2].t - L[i + 1].t <= mg * 1.6 && (words(L[i]) + words(L[i + 1]) + words(L[i + 2])) / 3 >= 4 &&
-    Math.min(words(L[i]), words(L[i + 1]), words(L[i + 2])) >= 2 && Math.min(sp(i), sp(i + 1), sp(i + 2)) >= typ * 0.6 && Math.min(sp(i), sp(i + 1), sp(i + 2)) >= 0.5 * Math.max(sp(i), sp(i + 1), sp(i + 2)) && !(i > 0 && normW(L[i - 1].w) === normW(L[i].w)) && !(i + 3 < L.length && normW(L[i + 3].w) === normW(L[i + 2].w));
+    Math.min(words(L[i]), words(L[i + 1]), words(L[i + 2])) >= 2 && Math.min(spt(i), spt(i + 1), spt(i + 2)) >= mg * 0.6 && Math.min(spt(i), spt(i + 1), spt(i + 2)) >= 0.5 * Math.max(spt(i), spt(i + 1), spt(i + 2)) && !(i > 0 && normW(L[i - 1].w) === normW(L[i].w)) && !(i + 3 < L.length && normW(L[i + 3].w) === normW(L[i + 2].w));
   let first = 0; while (first < L.length - 2 && !real(first)) first++; if (!real(first)) first = 0;
   let lastR = L.length - 1; { let g = L.length - 3; while (g > first && !real(g)) g--; if (real(g)) lastR = g + 2; }
   while (lastR + 1 < L.length && ((cnt[normW(L[lastR + 1].w)] > 1 && words(L[lastR + 1]) >= 2) || words(L[lastR + 1]) >= 3)) lastR++; // el último verso del coro (suele estirarse) no es montuno
   // estribillo por armonía: un verso que no se repite pero arranca con un acorde típico del coro (y no de la estrofa) también es coro
   const fc = i => (bars[L[i].b] && bars[L[i].b].chords[0]) || '';
+  // coro = un par de versos seguidos que vuelve a aparecer (un verso suelto que se repite, como un gancho de la estrofa, no alcanza)
+  const k2 = i => i >= 0 && i + 1 < L.length ? normW(L[i].w) + '|' + normW(L[i + 1].w) : null;
+  const c2 = {}; L.forEach((x, i) => { const k = k2(i); if (k && normW(L[i].w) !== normW(L[i + 1].w)) c2[k] = (c2[k] || 0) + 1; });
+  const rep = i => (c2[k2(i)] > 1) || (c2[k2(i - 1)] > 1);
   const cC = new Set(), cV = new Set();
-  L.forEach((x, i) => { if (i < first || i > lastR) return; if (cnt[normW(x.w)] > 1) cC.add(fc(i)); });
-  for (let i = first; i <= Math.min(lastR, first + 3) && cnt[normW(L[i].w)] <= 1; i++) cV.add(fc(i)); // los primeros versos de la primera estrofa
-  const isCh = i => cnt[normW(L[i].w)] > 1 || (cC.has(fc(i)) && !cV.has(fc(i)));
+  L.forEach((x, i) => { if (i < first || i > lastR) return; if (rep(i)) cC.add(fc(i)); });
+  for (let i = first; i <= lastR && !rep(i); i++) cV.add(fc(i)); // los primeros versos de la primera estrofa
+  const isCh = i => rep(i) || (cC.has(fc(i)) && !cV.has(fc(i)));
   let cur = '', nV = 0, nC = 0, nI = 0, pend = [];
   const head = name => { if (name !== cur) { out.push('', '[' + name + ']'); cur = name; } };
   const instr = (from, to, last) => { if (to <= from) return; const name = from <= b0 ? 'Intro' : last ? 'Final' : 'Interludio' + (++nI > 1 ? ' ' + nI : ''); out.push('', '[' + name + ']'); cur = name; const t = toText(bars.slice(from, to)); if (t) out.push(t); };
