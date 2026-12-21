@@ -149,9 +149,8 @@ body.tlv .head h2{font-size:clamp(26px,5vw,36px)}body.tlv .sample{display:none}
 .nowc svg{width:150px;height:auto}.nextc svg{width:84px;height:auto;opacity:.8}
 .dgw{display:flex;flex-direction:column;gap:2px}
 body.i-bateria .nowc>b{font-size:clamp(40px,9vw,64px)}
-.tly{font-size:calc(var(--fs)*1.15);margin:12px 0 0;color:var(--mute)}
+.tly{font-size:calc(var(--fs)*1.15);margin:12px 0 0;color:var(--ink)}
 .tly:empty{display:none}
-.tly .on{color:var(--ink);font-weight:700}
 body.i-voz .tly{font-size:calc(var(--fs)*1.6)}
 .lane{margin-top:12px;position:relative;height:84px;overflow:hidden;border-radius:14px;background:var(--panel);border:1px solid var(--line)}
 .ph{position:absolute;top:0;bottom:0;left:25%;width:3px;margin-left:-1px;background:var(--live);z-index:2}
@@ -379,7 +378,7 @@ C*2   D   Em*0.5
     <div class="row" style="margin-top:12px"><button class="primary" data-act="adsave">Revisar y guardar</button><button id="adAud" data-act="adaud" hidden>Guardar audio (para afinar el detector)</button></div>
   </div>
   <p style="margin-top:16px"><button class="link2" data-act="adhand">O pegá el cifrado a mano</button></p>
-  <p class="status" style="font-size:.75em;opacity:.6">Detector versión 22</p>
+  <p class="status" style="font-size:.75em;opacity:.6">Detector versión 23</p>
 </div></div>
 
 <div class="ov" id="ovLyr"><div class="sheet" role="dialog" aria-label="Pegar letra">
@@ -1509,7 +1508,7 @@ function tlFrame(e,i){
       $('#tlNow').textContent=disp(v.c)||'—';$('#tlNowDg').innerHTML=bigDiag(v.c);
       $('#tlNext').textContent=nx?disp(nx.c):'Fin';$('#tlNextDg').innerHTML=nx?bigDiag(nx.c):'';
     }
-    $('#tlLyr').innerHTML=TL.ev.filter(x=>x.si===v.si&&x.li===v.li).map(x=>`<span class="${x===v?'on':''}">${esc(x.w)}</span>`).join('');
+    $('#tlLyr').innerHTML=TL.ev.filter(x=>x.si===v.si&&x.li===v.li).map(x=>esc(x.w)).join('');
     if(!$('#tlLyr').textContent.trim())$('#tlLyr').innerHTML='';
     $('#tlNotes').innerHTML=sec.notes.filter(x=>noteFor(inst,x.i)).map(x=>`<div class="note"><b>${esc(INAME[x.i]||x.i)}:</b> ${esc(x.t)}</div>`).join('');
   }
