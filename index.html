@@ -1700,11 +1700,26 @@ async function btStart(){
     if(!BT.stream.getAudioTracks().length)throw new Error('La pestaña se compartió sin audio. Volvé a tocar el botón y tildá «Compartir audio de la pestaña».');
   }catch(e){$('#btErr').textContent=e&&e.name==='NotAllowedError'?'No se dio permiso. Volvé a intentar y aceptá el permiso del navegador.':(e.message||String(e));return}
   const ctx=BT.ctx=new (window.AudioContext||window.webkitAudioContext)();BT.sr=ctx.sampleRate;
+  BT.ptr=0;BT.cutIdx=0;BT.cur=[];BT.pre=[];BT.curN=0;BT.sil=0;BT.snd=0;BT.done=0;BT.t0=Date.now();BT.queue=Promise.resolve();
+  if(window.MediaStreamTrackProcessor){btReader(BT.stream.getAudioTracks()[0]).catch(e=>console.warn(e));btGoUI();return}
   try{const u=URL.createObjectURL(new Blob([BT_WK],{type:'text/javascript'}));await ctx.audioWorklet.addModule(u);URL.revokeObjectURL(u)}catch(e){$('#btErr').textContent='Este navegador no puede grabar en segundo plano. Probá con Chrome actualizado.';btStop(true);return}
   const src=ctx.createMediaStreamSource(BT.stream);BT.node=new AudioWorkletNode(ctx,'skrec',{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[1]});
   const mute=ctx.createGain();mute.gain.value=0;src.connect(BT.node);BT.node.connect(mute);mute.connect(ctx.destination);
-  BT.ptr=0;BT.cutIdx=0;BT.cur=[];BT.pre=[];BT.curN=0;BT.sil=0;BT.snd=0;BT.done=0;BT.t0=Date.now();BT.queue=Promise.resolve();
   BT.node.port.onmessage=e=>btIn(e.data);
+  btGoUI();
+}
+async function btReader(track){ // lee la pestaña con la hora de cada pedazo: si el navegador saltea audio, el hueco queda en su lugar y no se corre el tema
+  const rd=BT.rd=new MediaStreamTrackProcessor({track,maxBufferSize:1000}).readable.getReader();let acc=new Float32Array(4096),an=0,next=null;
+  const push=v=>{for(let i=0;i<v.length;){const k=Math.min(v.length-i,4096-an);acc.set(v.subarray(i,i+k),an);an+=k;i+=k;if(an===4096){btIn(acc);acc=new Float32Array(4096);an=0}}};
+  for(;;){const {value:f,done}=await rd.read();if(done)return;
+    const n=f.numberOfFrames,c=f.numberOfChannels,d=new Float32Array(n),q=new Float32Array(n);BT.sr=f.sampleRate;
+    for(let i=0;i<c;i++){f.copyTo(q,{planeIndex:i,format:'f32-planar'});for(let k=0;k<n;k++)d[k]+=q[k]/c}
+    const t=f.timestamp/1e6;f.close();
+    // la hora de cada pedazo tiene unos ms de vaivén: solo se rellena un hueco de verdad (más de 60 ms)
+    if(next==null)next=t;else if(t-next>0.06&&t-next<5){push(new Float32Array(Math.round((t-next)*BT.sr)));next=t}
+    next+=n/BT.sr;push(d)}
+}
+async function btGoUI(){
   BT.stream.getAudioTracks()[0].addEventListener('ended',()=>btStop());
   $('#btGo').hidden=true;$('#btStop').hidden=false;$('#btLive').hidden=false;$('#btList').disabled=true;$('#btAlb').hidden=true;
   BT.timer=setInterval(()=>{$('#btTime').textContent=fmtT((Date.now()-BT.t0)/1000);$('#btLvl').style.width=Math.min(100,BT.lvl*400)+'%';
@@ -1790,12 +1805,12 @@ function btStop(quiet){
   clearInterval(BT.timer);
   if(!quiet&&BT.snd>=BT_MIN*BT.sr){btCut(BT.cur,BT.curN,BT.alb?BT.cutIdx:-1)} // el último tema, aunque no haya silencio después
   BT.cur=[];BT.curN=0;BT.snd=0;BT.sil=0;
-  try{BT.node&&BT.node.disconnect()}catch(e){}BT.stream&&BT.stream.getTracks().forEach(t=>t.stop());BT.ctx&&BT.ctx.close().catch(()=>{});BT.ctx=null;
+  try{BT.rd&&BT.rd.cancel().catch(()=>{});BT.rd=null;BT.node&&BT.node.disconnect()}catch(e){}BT.stream&&BT.stream.getTracks().forEach(t=>t.stop());BT.ctx&&BT.ctx.close().catch(()=>{});BT.ctx=null;
   $('#btGo').hidden=false;$('#btStop').hidden=true;$('#btLive').hidden=true;$('#btList').disabled=false;$('#btAlb').hidden=!BT.alb;
   BT.queue.then(()=>{if(!quiet)$('#btErr').textContent=`Listo: guardé ${BT.done} de ${BT.items.length} temas en la biblioteca.`;btRender()});btRender();
 }
 
-if(/[?&]sktest/.test(location.search))window.__sk={audAll,audReanalyze,BT,btMode,btAlbum,btParse,btLyrics,btIn,btRender,ls:()=>localSongs}; // solo para pruebas automáticas
+if(/[?&]sktest/.test(location.search))window.__sk={btReader,audAll,audReanalyze,BT,btMode,btAlbum,btParse,btLyrics,btIn,btRender,ls:()=>localSongs}; // solo para pruebas automáticas
 /* ---------- pegar letra ---------- */
 const SKIP=/intro|interludio|solo|instrumental|final|mambo/i;
 const LBL=/^\(?(estribillo|coro|estrofa|verso|puente|intro|interludio|final|bis|x\d)\b[^a-záéíóúñ]*\)?:?$/i;
