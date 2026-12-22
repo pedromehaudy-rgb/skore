@@ -29,8 +29,13 @@ function meta(){
   if(mode!=='new'||busy||!P||!P.getVideoData)return;const d=P.getVideoData()||{};
   if(verr)say(verr===101||verr===150?'El dueño de ese video no deja usarlo fuera de YouTube. Probá con otro: el del canal «Topic» del artista suele andar.':'No pude abrir ese video. Fijate si el link está bien.');
   if(!d.title||filled===d.video_id)return;filled=d.video_id;
+  fillIn(d.title,d.author);
+  // antes de darle play el reproductor no dice de quién es: se le pregunta a YouTube por el link
+  if(!d.author)fetch('https://www.youtube.com/oembed?format=json&url='+E('https://www.youtube.com/watch?v='+d.video_id)).then(r=>r.json()).then(j=>{if(filled===d.video_id&&!busy&&!$('#ar').value)fillIn(j.title||d.title,j.author_name)}).catch(()=>{});
+}
+function fillIn(title,author){
   const cl=x=>x.replace(/[\(\[][^)\]]*(official|oficial|video|audio|lyric|letra|hd|4k|remaster|visualizer)[^)\]]*[\)\]]/ig,'').replace(/\s*[|│].*$/,'').replace(/\s+/g,' ').trim();
-  let t=cl(d.title),a=String(d.author||'').replace(/\s*-\s*Topic$/i,'').replace(/VEVO$/,'').trim();const m=t.match(/^(.+?)\s+[-–—]\s+(.+)$/);if(m){a=m[1].trim();t=m[2].trim()}
+  let t=cl(title),a=String(author||'').replace(/\s*-\s*Topic$/i,'').replace(/VEVO$/,'').trim();const m=t.match(/^(.+?)\s+[-–—]\s+(.+)$/);if(m){a=m[1].trim();t=m[2].trim()}
   if(/^release$/i.test(a))a='';$('#ti').value=t;$('#ar').value=a;ready();
 }
 
@@ -72,7 +77,7 @@ async function record(id,onp){
   await player(id);verr=0;P.unMute();P.setVolume(100);P.setPlaybackRate(1);
   const ck=await clicks();if(!ck)throw Object.assign(new Error('No escucho esta pestaña. Tocá de nuevo y compartí <b>esta misma pestaña</b>, con el audio prendido.'),{stop:1});
   // con el video anterior todavía puesto, el reloj y el largo son los del otro: esperar al que corresponde
-  P.seekTo(0,true);P.playVideo();for(let i=0;i<100&&!cancel;i++){const d=P.getVideoData&&P.getVideoData();if(verr||d&&d.video_id===id&&(P.getCurrentTime()||0)<8&&P.getDuration()>0)break;await wait(100)}
+  P.seekTo(0,true);P.playVideo();for(let i=0;i<100&&!cancel;i++){const d=P.getVideoData&&P.getVideoData();if(verr||d&&d.video_id===id&&(P.getCurrentTime()||0)<8&&P.getDuration()>0&&state===1)break;if(i%8===7)P.playVideo();await wait(100)}
   if(!verr&&(P.getVideoData()||{}).video_id!==id)throw new Error('el video no arrancó');
   ended=false;
   const log=[],t0=performance.now();let lastV=0,lastMove=t0,q=0;
@@ -82,6 +87,7 @@ async function record(id,onp){
     if(cancel)throw Object.assign(new Error('Cancelado.'),{stop:1});
     log.push([p,v]);if(v!==lastV){lastV=v;lastMove=p}
     if(d&&v>=d-.25)break;
+    if(p-lastMove>4000&&state!==1&&state!==3&&log.length%20===0)P.playVideo();
     if(p-lastMove>90000)throw new Error('el video se quedó parado');
     if(++q%8===0){const k=CP.buf.slice(-12),x=new Float32Array(k.reduce((a,c)=>a+c.length,0));let o=0;k.forEach(c=>{x.set(c,o);o+=c.length});onp(v,d,x.length?DET.quick(x,CP.ctx.sampleRate):'')}
   }
