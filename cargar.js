@@ -273,7 +273,13 @@ $('#q').onclick=e=>{const b=e.target.dataset||{};if(b.i!=null){items[+b.i].on=e.
 let lt=0;$('#lk').oninput=()=>{clearTimeout(lt);say();ready();lt=setTimeout(()=>{const v=vidOf($('#lk').value),l=listOf($('#lk').value);if(l&&!v){location.href='cargar.html?lista='+E(l);return}if(v)player(v).then(meta).catch(e=>say(e.message))},300)};
 $('#ti').oninput=ready;$('#med').onclick=()=>SkoreMedidas.download();
 addEventListener('beforeunload',e=>{if(busy)e.preventDefault()});
+// el navegador guarda la página unos minutos: si ya hay una más nueva publicada, se recarga sola (una vez)
+async function alDia(){
+  try{const v=x=>(String(x).match(/cargar\.js\?v=(\d+)/)||[])[1],mia=v(document.documentElement.innerHTML),r=await fetch(location.href,{cache:'reload'}),n=r.ok&&v(await r.text());
+    if(n&&mia&&+n>+mia&&!busy&&sessionStorage.getItem('skore.rec')!==n){sessionStorage.setItem('skore.rec',n);location.reload();return false}}catch(e){}
+  return true}
 (async()=>{
+  if(!await alDia())return;
   const q=new URLSearchParams(location.search),k=q.get('k');mode=k||q.has('completar')?'set':q.has('lista')?'lista':q.has('letras')?'letras':'new';
   if(!(navigator.mediaDevices&&navigator.mediaDevices.getDisplayMedia))say('Para cargar temas con el video usá la compu, con Chrome o Edge.');
   if(mode==='new'){$('#form').hidden=false;$('#intro').textContent='Pegá el link y Musikero arma todo de una vez: los acordes, la letra y el video sincronizado.';
