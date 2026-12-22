@@ -125,7 +125,8 @@ function compose(res,lrc,t,a){ // igual que la carga en tanda de la app
 }
 const fit=(text,beats,yt)=>{const o=evsOf(parse(text),beats||4);return o.ev.length?SkoreSync.align(o.ev,o.total,yt):null};
 async function finish(it,rec,bpm){
-  await wait(30);const res=DET.analyze(rec.y,rec.sr,bpm?{bpm}:{});if(!res||!res.grid)throw new Error('no encontré el pulso del tema');
+  await wait(30);const M=rec.M||(rec.M=DET.measure(rec.y,rec.sr));rec.y=null;
+  const res=DET.decide(M,bpm?{bpm}:{});if(it.k||!res)await medir(it,M);if(!res||!res.grid)throw new Error('no encontré el pulso del tema');
   const g=res.grid,yt={v:it.v,s:[],c:[]};g.s.forEach((s,i)=>{if(s>=-1&&s<=rec.dur+1){yt.s.push(Math.round(s*1000)/1000);yt.c.push(g.c[i])}});
   const old=it.k&&lib.find(x=>x.k===it.k);it.bpm=res.bpm;
   if(old&&!it.redo){ // ya tiene cifrado: no se toca, solo se le suma el video
@@ -136,9 +137,14 @@ async function finish(it,rec,bpm){
     const o={title:it.t.slice(0,120),artist:it.a.slice(0,120),bpm:c.bpm,beats:4,key:c.key,text:c.text,at:Date.now(),yt};
     if(old)o.ant=old.ant||{text:old.text,bpm:old.bpm||0,key:old.key||''};else{o.u=db.uid;if(!it.k)it.k=rid()}
     await db.merge(it.k,{...o,k:it.k});if(old)Object.assign(old,o);else lib.push({...o,k:it.k});
+    if(!old)await medir(it,M);
     it.nuevo=true;it.st=`${old&&it.hecho==null?'rehecho':'guardado'} · ${c.bpm} bpm · ${c.key} · ${c.mode}`;it.hecho=1}
   it.cls='ok';
 }
+// en los navegadores de Pedro quedan las mediciones de cada tema (sin audio), aunque la carga haya fallado: sirven para mejorar el detector
+const afina=()=>adm||!!store.get('afinar',0);
+async function medir(it,M){if(afina())try{await SkoreMedidas.put(it.k||'v-'+it.v,M,{t:it.t,a:it.a,v:it.v});medBtn()}catch(e){console.error(e)}}
+async function medBtn(){const n=afina()?await SkoreMedidas.count().catch(()=>0):0;$('#med').hidden=!n;$('#medN').textContent=n}
 // las reglas dejan sumarle video a un tema que no tiene, pero cambiar lo demás solo a su dueño o a un dispositivo habilitado
 const puede=x=>adm||!!db&&x.u===db.uid;
 const rid=()=>Math.random().toString(36).slice(2,10);
@@ -183,7 +189,7 @@ $('#q').onclick=e=>{const b=e.target.dataset||{};if(b.i!=null){items[+b.i].on=e.
   li.innerHTML=`<span><b>${esc(it.t)}</b><input aria-label="Link de YouTube de ${esc(it.t)}" placeholder="Pegá el link de YouTube"></span><button class="ed" type="button">Listo</button>`;const inp=li.querySelector('input');inp.focus();
   li.querySelector('button').onclick=ev=>{ev.stopPropagation();const v=vidOf(inp.value);if(v){it.v=v;it.on=true;it.cls='';it.st=''}else if(inp.value.trim()){inp.value='';inp.placeholder='Ese link no es de un video de YouTube';return}paint()}}};
 let lt=0;$('#lk').oninput=()=>{clearTimeout(lt);say();ready();lt=setTimeout(()=>{const v=vidOf($('#lk').value);if(v)player(v).then(meta).catch(e=>say(e.message))},300)};
-$('#ti').oninput=ready;
+$('#ti').oninput=ready;$('#med').onclick=()=>SkoreMedidas.download();
 addEventListener('beforeunload',e=>{if(busy)e.preventDefault()});
 (async()=>{
   const q=new URLSearchParams(location.search),k=q.get('k');mode=k||q.has('completar')?'set':'new';
@@ -194,7 +200,7 @@ addEventListener('beforeunload',e=>{if(busy)e.preventDefault()});
   try{db=await openDb();lib=await db.all();adm=await db.admin().catch(()=>false)}catch(e){console.error(e);say('No pude traer la biblioteca. Revisá la conexión y recargá la página.');return}
   if(mode==='set'){items=lib.filter(x=>k?x.k===k:!x.yt).map(x=>({k:x.k,t:x.title,a:x.artist||'',v:VID[x.k]||'',on:!!VID[x.k],redo:REDO.has(x.k)&&!x.yt})).map(x=>x.redo&&!puede(lib.find(y=>y.k===x.k))?{...x,on:false,lock:true}:x);
     const fuera=items.filter(x=>x.lock).map(x=>'«'+esc(x.t)+'»').join(' y ');if(fuera)say('Por ahora queda sin pasar '+fuera+': hay que rehacer el cifrado y este navegador no está habilitado para corregir temas. Abrí una vez acá el link «Habilitar este dispositivo» que te pasó Claude y recargá esta página. Los demás los podés pasar igual.');$('#q').hidden=false;if(!items.length)say('Ya están todos con su video.')}
-  paint();
+  paint();medBtn();
 })();
 if(/[?&]sktest/.test(location.search))window.__ck={finish,puede,get db(){return db},get adm(){return adm},get items(){return items},get last(){return last},CP};
 }

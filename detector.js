@@ -2,6 +2,7 @@
    analyze(samples, sampleRate, opts) -> {bpm, key, beats, bars, segments, text} */
 (function (root) {
 'use strict';
+const EB = 64; // muestras por bloque de volumen
 const NOTES = ['C','C#','D','Eb','E','F','F#','G','Ab','A','Bb','B'];
 const QUAL = [ // nombre, intervalos, peso de cada intervalo, penalización
   ['',     [0,4,7],    [1,1,1],      0],
@@ -45,6 +46,7 @@ function downsample(x, sr, target) {
 }
 
 /* espectrograma -> cromagramas (agudos y bajos) + envolvente de ataques */
+const SEM = 63;
 function features(x, sr) {
   const N = 4096, H = 512, win = new Float32Array(N);
   for (let i = 0; i < N; i++) win[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / N);
@@ -68,10 +70,12 @@ function features(x, sr) {
     }
   }
   const tuning = tunW ? Math.atan2(tunS, tunC) / (2 * Math.PI) : 0; // en semitonos (-0.5..0.5)
+  // sem: energía por semitono (La1 a Si6) sin juntar octavas, para afinar la calidad de los acordes
+  const sem = new Uint8Array(nF * SEM);
   const treb = [], bass = [], onset = new Float32Array(nF), low = new Float32Array(nF);
   const kLo0 = Math.ceil(40 * N / sr), kLo1 = Math.floor(150 * N / sr);
   for (let f = 0; f < nF; f++) {
-    const m = logm[f], t = new Float32Array(12), b = new Float32Array(12);
+    const m = logm[f], t = new Float32Array(12), b = new Float32Array(12), row = new Float32Array(SEM);
     // blanqueo: restar la media local para quedarnos con los picos
     for (let k = kMin; k <= kMax; k++) {
       let s = 0, c = 0; for (let j = Math.max(kMin, k - 8); j <= Math.min(kMax, k + 8); j++) { s += m[j]; c++; }
@@ -79,14 +83,16 @@ function features(x, sr) {
       const midi = midiOf[k] - tuning, r = Math.round(midi), d = Math.abs(midi - r);
       if (d > 0.42) continue;
       const w = v * Math.cos(d * Math.PI / 0.84), pc = ((r % 12) + 12) % 12, fr = k * sr / N;
+      const q = r - 33; if (q >= 0 && q < SEM) row[q] += w;
       if (fr < 250) b[pc] += w * (fr < 70 ? 0.5 : 1);
       if (fr >= 110) t[pc] += w * (fr > 1200 ? 0.5 : 1);
     }
     { let s = 0; for (let k = Math.max(kMin, kLo0); k <= kLo1; k++) s += m[k]; low[f] = s / Math.max(1, kLo1 - Math.max(kMin, kLo0) + 1); }
+    for (let q = 0; q < SEM; q++) sem[f * SEM + q] = Math.min(255, Math.round(row[q] * 16));
     treb.push(t); bass.push(b);
     if (f > 0) { let s = 0; const p = logm[f - 1]; for (let k = kMin; k <= kMax; k++) { const d = m[k] - p[k]; if (d > 0) s += d; } onset[f] = s; }
   }
-  return { treb, bass, low, onset, fps: sr / H, hop: H, N, tuning, nF };
+  return { sem, treb, bass, low, onset, fps: sr / H, hop: H, N, tuning, nF };
 }
 
 /* envolvente de ataques fina (pasos de ~12 ms) para medir bien el tempo */
@@ -181,11 +187,32 @@ function chordCands() {
 }
 
 const LAG = 0.029; // el ataque se detecta antes del pulso real (medido)
-function analyze(samples, sampleRate, opts = {}) {
+/* analyze = measure + decide. measure escucha: saca mediciones del audio (energía por nota, ataques, golpe grave, volumen).
+   decide elige tempo, acordes y compases solo con las mediciones: se puede repetir sin el audio, que no se guarda. */
+function analyze(samples, sampleRate, opts = {}) { return decide(measure(samples, sampleRate), opts); }
+function measure(samples, sampleRate) {
   const { y, sr } = downsample(samples, sampleRate, 11025);
-  const F = features(y, sr);
+  const nE = Math.ceil(y.length / EB), en = new Float32Array(nE);
+  for (let i = 0; i < y.length; i++) en[(i / EB) | 0] += y[i] * y[i];
+  return { v: 1, sr, n: y.length, F: features(y, sr), OF: onsetFine(y, sr), en, lo: lowOnset(y, sr) };
+}
+/* para guardar o mandar mediciones: un encabezado en JSON y todos los números seguidos */
+function pack(M) {
+  const { treb, bass, sem, low, onset, ...f } = M.F, { o, ...of } = M.OF;
+  const fl = v => { const r = new Float32Array(v.length * 12); v.forEach((x, i) => r.set(x, i * 12)); return r; };
+  const parts = [['treb', fl(treb)], ['bass', fl(bass)], ['low', low], ['onset', onset], ['o', o], ['en', M.en], ['lo', M.lo.o], ['sem', sem]];
+  const buf = new Uint8Array(parts.reduce((s, p) => s + p[1].byteLength, 0)); let at = 0;
+  const idx = parts.map(([n, a]) => { buf.set(new Uint8Array(a.buffer, a.byteOffset, a.byteLength), at); const r = [n, at, a.length]; at += a.byteLength; return r; });
+  return { h: { v: M.v, sr: M.sr, n: M.n, f, of, lofps: M.lo.fps, idx }, b: buf.buffer };
+}
+function unpack({ h, b }) {
+  const g = {}; h.idx.forEach(([n, at, l]) => { g[n] = n === 'sem' ? new Uint8Array(b, at, l) : new Float32Array(b, at, l); });
+  const un = a => Array.from({ length: a.length / 12 }, (_, i) => a.subarray(i * 12, i * 12 + 12));
+  return { v: h.v, sr: h.sr, n: h.n, F: { ...h.f, treb: un(g.treb), bass: un(g.bass), sem: g.sem, low: g.low, onset: g.onset }, OF: { ...h.of, o: g.o }, en: g.en, lo: { o: g.lo, fps: h.lofps } };
+}
+function decide(M, opts = {}) {
+  const { F, OF, sr } = M;
   if (F.nF < 20) return null;
-  const OF = onsetFine(y, sr);
   const bt = beatTrack(OF.o, OF.fps, opts.bpm);
   // pulsos en segundos (centro de ventana + retardo medido) y en cuadros del cromagrama
   const beatSec = bt.beats.map(f => (f * OF.H + OF.N / 2) / sr + LAG);
@@ -328,7 +355,7 @@ function analyze(samples, sampleRate, opts = {}) {
   downs.forEach((d, k) => { const e = k + 1 < downs.length ? downs[k + 1] : Math.min(B, d + bpb); pushBar(Array.from({ length: e - d }, (_, j) => d + j)); });
   const segs = []; path2.forEach((j, i) => { const n = name(j); if (!segs.length || segs[segs.length - 1].c !== n) segs.push({ c: n, t: beatT[i], beat: i }); });
   // dónde empieza y termina la música: volumen por pulso contra el volumen típico del tema
-  const rms = beatT.map((t, i) => { const a = Math.max(0, Math.floor((t) * sr)), z = Math.min(y.length, Math.floor((beatT[i + 1] || t + 60 / bt.bpm) * sr)); let e = 0; for (let k = a; k < z; k++) e += y[k] * y[k]; return Math.sqrt(e / Math.max(1, z - a)); });
+  const rms = beatT.map((t, i) => { const a = Math.max(0, Math.floor((t) * sr)), z = Math.min(M.n, Math.floor((beatT[i + 1] || t + 60 / bt.bpm) * sr)); let e = 0; const p = Math.round(a / EB), q = Math.max(p + 1, Math.round(z / EB)); for (let k = p; k < q; k++) e += M.en[k] || 0; return Math.sqrt(e / ((q - p) * EB)); });
   const med = [...rms].sort((a, c) => a - c)[Math.floor(B * 0.6)] || 0;
   let fi = rms.findIndex(v => v > med * 0.3), la = B - 1; while (la > 0 && rms[la] <= med * 0.3) la--;
   // intro muy suave (una guitarra sola a -20 dB): si antes del arranque fuerte ya hay música sostenida
@@ -338,18 +365,23 @@ function analyze(samples, sampleRate, opts = {}) {
     const si = rms.findIndex((v, i) => on(i));
     if (si >= 0 && fi >= 0 && fi - si > 2 * bpb && rms.slice(si, fi).filter(v => v > thr).length >= (fi - si) * 0.8) fi = si; }
   const musicStart = fi >= 0 ? beatT[fi] : 0, musicEnd = beatT[Math.min(B - 1, la + 1)] || beatT[B - 1];
-  let grid = null; try { grid = fineGrid(y, sr, F, beatFine, bars, bpb, 60 / bt.bpm, musicStart, musicEnd); } catch (e) {}
+  let grid = null; try { grid = fineGrid(M.lo, sr, F, beatFine, bars, bpb, 60 / bt.bpm, musicStart, musicEnd); } catch (e) {}
   return { grid, musicStart, musicEnd, bpb, bpm: bt.bpm, key: NOTES[key.root] + (key.minor ? 'm' : ''), tuning: F.tuning, beats: beatT, path: path2.map(name), bars, segments: segs, text: toText(bars), anacrusis: anac, ...(opts.debug ? { _em: em, _names: C.map(c => c.name), _bb: bb.map(v => Array.from(norm(v))), _bc: bc.map(v => Array.from(norm(v))), _downs: downs, _fb: F.bass.map(v => Array.from(v)), _ft: F.hop / sr } : {}) };
 }
-/* en qué segundo cae cada medio compás, afinado contra los ataques graves (para seguir un video).
-   La cuenta a veces engancha la contra: si la armonía cambia bastante más medio pulso después (o antes)
-   y ahí también pega el grave, la grilla se corre medio pulso. No toca los acordes. */
-function fineGrid(y, sr, F, bt, bars, bpb, P, ms, me) {
-  const N = bt.length, h = Math.round(sr * 0.005), n = Math.floor(y.length / h) - 1, fps = sr / h;
+/* ataques graves (40-150 Hz) cada 5 ms */
+function lowOnset(y, sr) {
+  const h = Math.round(sr * 0.005), n = Math.max(0, Math.floor(y.length / h) - 1), fps = sr / h;
   const a = Math.exp(-2 * Math.PI * 150 / sr), c = Math.exp(-2 * Math.PI * 40 / sr), e = new Float32Array(n), o = new Float32Array(n);
   let l1 = 0, l2 = 0, h1 = 0, h2 = 0;
   for (let i = 0; i < n; i++) { let q = 0; for (let k = 0; k < h; k++) { const x = y[i * h + k]; l1 = l1 * a + x * (1 - a); l2 = l2 * a + l1 * (1 - a); h1 = h1 * c + l2 * (1 - c); h2 = h2 * c + h1 * (1 - c); const v = l2 - h2; q += v * v; } e[i] = Math.sqrt(q / h); }
   for (let i = 3; i < n; i++) o[i] = Math.max(0, e[i] - e[i - 3]);
+  return { o, fps };
+}
+/* en qué segundo cae cada medio compás, afinado contra los ataques graves (para seguir un video).
+   La cuenta a veces engancha la contra: si la armonía cambia bastante más medio pulso después (o antes)
+   y ahí también pega el grave, la grilla se corre medio pulso. No toca los acordes. */
+function fineGrid({ o, fps }, sr, F, bt, bars, bpb, P, ms, me) {
+  const N = bt.length;
   const in_ = bt.filter(t => t > ms && t < me);
   const low = d => { let s = 0; for (const t of in_) { const q = Math.round((t + d * P) * fps); let m = 0; for (let k = -4; k <= 4; k++) m = Math.max(m, o[q + k] || 0); s += m; } return s / (in_.length || 1); };
   const ff = sr / F.hop, w = Math.max(2, Math.round(P * ff)), tc = t => Math.round((t * sr - F.N / 2) / F.hop);
@@ -580,6 +612,6 @@ function lrcFit(res, lrc) {
   }
   return best;
 }
-const api = { analyze, quick, buildSong, buildLoose, parseLRC, lrcFit, NOTES };
+const api = { analyze, measure, decide, pack, unpack, quick, buildSong, buildLoose, parseLRC, lrcFit, NOTES };
 if (typeof module !== 'undefined') module.exports = api; else root.SkoreDetector = api;
 })(typeof self !== 'undefined' ? self : this);
