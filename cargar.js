@@ -134,7 +134,7 @@ async function finish(it,rec,bpm){
   else{
     const c=compose(res,await lyrics(it.t,it.a),it.t,it.a),r=fit(c.text,4,yt);if(!r)throw new Error('no pude armar el cifrado');
     const o={title:it.t.slice(0,120),artist:it.a.slice(0,120),bpm:c.bpm,beats:4,key:c.key,text:c.text,at:Date.now(),yt};
-    if(old)o.ant=old.ant||{text:old.text,bpm:old.bpm||0,key:old.key||''};else if(!it.k)it.k=rid();
+    if(old)o.ant=old.ant||{text:old.text,bpm:old.bpm||0,key:old.key||''};else{o.u=db.uid;if(!it.k)it.k=rid()}
     await db.merge(it.k,{...o,k:it.k});if(old)Object.assign(old,o);else lib.push({...o,k:it.k});
     it.nuevo=true;it.st=`${old&&it.hecho==null?'rehecho':'guardado'} · ${c.bpm} bpm · ${c.key} · ${c.mode}`;it.hecho=1}
   it.cls='ok';
@@ -189,7 +189,7 @@ addEventListener('beforeunload',e=>{if(busy)e.preventDefault()});
     $('#ti').value=q.get('t')||'';$('#ar').value=q.get('a')||'';if(q.get('v')){$('#lk').value=q.get('v');$('#lk').oninput()}}
   else{$('#h1').textContent=k?'Ponerle el video':'Ponerles video a los temas cargados';$('#intro').textContent=k?'':'Suenan uno atrás del otro, enteros. Dejá la compu prendida: cada tema se guarda apenas termina, así que podés cortar y seguir después.'}
   try{db=await openDb();lib=await db.all()}catch(e){console.error(e);say('No pude traer la biblioteca. Revisá la conexión y recargá la página.');return}
-  if(mode==='set'){items=lib.filter(x=>k?x.k===k:!x.yt).map(x=>({k:x.k,t:x.title,a:x.artist||'',v:VID[x.k]||'',on:!!VID[x.k],redo:REDO.has(x.k)&&!x.yt}));$('#q').hidden=false;if(!items.length)say('Ya están todos con su video.')}
+  if(mode==='set'){items=lib.filter(x=>k?x.k===k:!x.yt).map(x=>({k:x.k,t:x.title,a:x.artist||'',v:VID[x.k]||'',on:!!VID[x.k],redo:REDO.has(x.k)&&!x.yt&&!!store.get('adm',0)}));$('#q').hidden=false;if(!items.length)say('Ya están todos con su video.')}
   paint();
 })();
 if(/[?&]sktest/.test(location.search))window.__ck={get items(){return items},get last(){return last},CP};

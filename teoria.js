@@ -237,7 +237,7 @@ async function openDb(){
   const [A,B,C]=await Promise.all(['app','auth','firestore'].map(x=>import(V+x+'.js')));
   const app=A.initializeApp(FBCFG),auth=B.getAuth(app);await auth.authStateReady();if(!auth.currentUser)await B.signInAnonymously(auth);
   const db=C.getFirestore(app),ref=k=>C.doc(db,'songs',k);
-  return {get:async k=>{const d=await C.getDoc(ref(k));return d.exists()?{...d.data(),k}:null},
+  return {uid:auth.currentUser.uid,get:async k=>{const d=await C.getDoc(ref(k));return d.exists()?{...d.data(),k}:null},
     all:async()=>(await C.getDocs(C.collection(db,'songs'))).docs.map(d=>({...d.data(),k:d.id})).filter(x=>typeof x.text==='string'&&!x.k.startsWith('lista-')).sort((a,b)=>String(a.title).localeCompare(String(b.title),'es')),
     merge:(k,o)=>C.setDoc(ref(k),o,{merge:true})};
 }

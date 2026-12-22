@@ -465,6 +465,7 @@ label{display:block;font-size:14px;color:var(--mute);margin:12px 0 4px}
 <div class="ov" id="ovEdit"><div class="sheet" role="dialog" aria-label="Editar canción">
   <button class="x" data-act="close">Cerrar</button>
   <h2 id="edHead">Nueva canción</h2>
+  <p class="status" id="edNote" hidden></p>
   <form id="edForm">
     <label for="fT">Título</label><input id="fT" required>
     <div class="grid2">
@@ -965,7 +966,10 @@ let dbNS=null,roomNS=null,userNS=null,room=null,roomCode='',lastPeers=[],dbLoade
 let dbSongs=[],localSongs=store.get('songs',[]);
 if(!Array.isArray(localSongs))localSongs=[];
 const userSongs=()=>[...dbSongs,...localSongs];
-const overrideOf=id=>userSongs().filter(s=>s.of===id).sort((a,b)=>(+b.at||0)-(+a.at||0))[0];
+// una copia guardada en la biblioteca es una versión más; solo la copia de este dispositivo tapa al ejemplo
+const overrideOf=id=>localSongs.filter(s=>s.of===id).sort((a,b)=>(+b.at||0)-(+a.at||0))[0];
+// de quién es: se corrige o borra lo propio (campo u) y lo que está solo en este dispositivo; Pedro, todo
+let isAdm=false;const isMine=s=>!!s&&(isAdm||!String(s.id||'').startsWith('db-')||(!!uid&&s.u===uid));
 const hiddenEx=()=>store.get('hiddenEx',[]);
 const allSongs=()=>[...BUILT,...userSongs()].filter(s=>!(s.builtin&&(overrideOf(s.id)||hiddenEx().includes(s.id))));
 const rawSongs=()=>[...BUILT,...userSongs()];
@@ -1334,7 +1338,7 @@ function renderLib(){
   if(!$('#home').hidden)renderHome();
 }
 const keyOf=s=>{const k=String(s.key||'').trim();if(k)return k;const m=String(s.text||'').match(/(?:^|[\s\[])([A-G][#b]?m?)(?=[\s\]*]|$)/m);return m?m[1]:'♪'};
-const qKey=s=>s.builtin?s.id:(s.of||s.id); // con qué id entra un tema en la lista
+const qKey=s=>String(s.id).startsWith('lc-')&&s.of||s.id; // con qué id entra un tema en la lista
 const songBpm=s=>clamp(store.get('bpm.'+s.id,s.bpm||90),30,260)+' bpm';
 function renderHome(){
   const cur=findSong(S.song);renderNow();
@@ -1450,8 +1454,10 @@ async function tunStart(){
 function tunStop(){cancelAnimationFrame(tunRaf);if(tunStream)tunStream.getTracks().forEach(t=>t.stop());tunStream=null;if(tunCtx)tunCtx.close().catch(()=>{});tunCtx=null;$('#tnMic').textContent='Activar micrófono'}
 let editing=null,srcSong=null,taps=[];
 function openEditor(song){
-  editing=song&&!song.builtin?song:null;srcSong=song||null;
-  $('#edHead').textContent=song?'Editar canción':'Nueva canción';
+  editing=song&&!song.builtin&&isMine(song)?song:null;srcSong=song||null;
+  const copy=!!song&&!song.builtin&&!editing;
+  $('#edHead').textContent=copy?'Tu versión':song?'Editar canción':'Nueva canción';
+  $('#edNote').hidden=!copy;$('#edNote').textContent=copy?'Este tema lo cargó otra persona. Al guardar queda como otra versión y el original no cambia.':'';
   $('#fT').value=song?song.title||'':'';
   $('#fA').value=song?song.artist||'':'';
   $('#fB').value=song?song.bpm||90:90;$('#fC').value=String(song&&song.beats||4);$('#fK').value=song?song.key||'':'';
@@ -1460,17 +1466,19 @@ function openEditor(song){
   show('#ovEdit');setTimeout(()=>$('#fT').focus(),50);
 }
 // lo que no se edita en el formulario y no hay que perder: votos, video y cifrado anterior
-const keepOf=e=>{const o={};if(e)for(const k of ['r','yt','ant'])if(e[k])o[k]=e[k];return o};
+const keepOf=e=>{const o={};if(e)for(const k of ['r','yt','ant','u'])if(e[k])o[k]=e[k];return o};
+// lo que lleva un tema nuevo: su dueño y, si es una versión de otro, el video
+const newOf=src=>({u:uid,...(src&&src.yt?{yt:src.yt}:{})});
 async function saveSong(e){
   e.preventDefault();
   const o={title:$('#fT').value.trim().slice(0,120),artist:$('#fA').value.trim().slice(0,120),bpm:clamp($('#fB').value||90,30,260),beats:clamp($('#fC').value,1,12),key:$('#fK').value.trim().slice(0,8),text:$('#fX').value.slice(0,40000),at:Date.now()};
   if(!o.title){$('#edMsg').textContent='Ponele un título.';return}
-  const of=srcSong&&srcSong.builtin?srcSong.id:(editing&&editing.of)||'';if(of)o.of=of;
+  const of=srcSong&&srcSong.builtin?srcSong.id:(srcSong&&srcSong.of)||'';if(of)o.of=of;
   const useDb=dbNS&&!(editing&&editing.id.startsWith('lc-'));
   let id;
   try{
-    if(useDb){const k=editing&&editing.k?editing.k:rid();await dbNS.doc('songs/'+k).set({...o,k,...keepOf(editing)});id='db-'+k;
-      const i=dbSongs.findIndex(s=>s.id===id),ns={...o,k,id,...keepOf(editing)};if(i>=0)dbSongs[i]=ns;else dbSongs.push(ns)}
+    if(useDb){const k=editing&&editing.k?editing.k:rid(),ex=editing?keepOf(editing):newOf(srcSong);await dbNS.doc('songs/'+k).set({...o,k,...ex});id='db-'+k;
+      const i=dbSongs.findIndex(s=>s.id===id),ns={...o,k,id,...ex};if(i>=0)dbSongs[i]=ns;else dbSongs.push(ns)}
     else{const k=editing&&editing.k?editing.k:rid();id='lc-'+k;localSongs=localSongs.filter(s=>s.id!==id).concat([{...o,k,id}]);store.set('songs',localSongs)}
   }catch(err){$('#edMsg').textContent='No se pudo guardar. Revisá tu conexión a internet y probá de nuevo.';return}
   if(AD.keep&&AD.last&&!(editing&&editing.k)){audPut(id.slice(3),AD.last.x,AD.last.sr,{t:o.title,a:o.artist,txt:o.text})}AD.keep=false;
@@ -1480,7 +1488,7 @@ async function saveSong(e){
 const vc=()=>{for(const k in vcache)delete vcache[k]};
 // borrar desde la lista: primer toque arma, segundo borra
 async function listDel(el){
-  const s=findSong(el.dataset.id);if(!s)return;
+  const s=findSong(el.dataset.id);if(!s||!isMine(s))return;
   if(!el.classList.contains('armed')){document.querySelectorAll('.delb.armed').forEach(b=>{b.classList.remove('armed');b.innerHTML=b.dataset.ico});el.dataset.ico=el.innerHTML;el.classList.add('armed');el.textContent='¿Seguro? Tocá de nuevo para borrar';setTimeout(()=>{if(el.isConnected&&el.classList.contains('armed')){el.classList.remove('armed');el.innerHTML=el.dataset.ico}},4000);return}
   try{if(s.builtin)store.set('hiddenEx',[...hiddenEx(),s.id]); // ejemplo: se oculta en este dispositivo
     else if(s.id.startsWith('db-'))await dbNS.doc('songs/'+s.k).delete();
@@ -1734,7 +1742,7 @@ async function btProcess(x,sr,idx){
   const it=BT.items[k];BT.ptr=k+1;it.st='analizando…';btRender();
   const {o,mode}=btBuild(res,it,d);
   try{const k2=rid();
-    if(dbNS){await dbNS.doc('songs/'+k2).set({...o,k:k2});dbSongs.push({...o,k:k2,id:'db-'+k2})}
+    if(dbNS){await dbNS.doc('songs/'+k2).set({...o,k:k2,u:uid});dbSongs.push({...o,k:k2,u:uid,id:'db-'+k2})}
     else{localSongs=localSongs.concat([{...o,k:k2,id:'lc-'+k2}]);store.set('songs',localSongs)}
     it.cls='ok';it.st=`guardado · ${Math.round(res.bpm)} bpm · ${res.key} · ${mode}`;BT.done++;renderLib();
     audPut(k2,x,sr,{t:it.t,a:it.a,txt:o.text});
@@ -1768,7 +1776,7 @@ async function audCount(){const el=$('#adRe');if(!el)return;if(!store.get('afina
 async function audReanalyze(){ // re-analiza los temas con audio guardado; no toca los que alguien corrigió a mano
   const recs=await audAll(),msg=$('#adReMsg');let hechos=0,mano=0,nohay=0;
   for(const r of recs){
-    const s=[...dbSongs,...localSongs].find(z=>z.k===r.k);if(!s){nohay++;continue}
+    const s=[...dbSongs,...localSongs].find(z=>z.k===r.k);if(!s||!isMine(s)){nohay++;continue}
     if(s.text!==r.txt){mano++;continue}
     msg.textContent=`Analizando «${r.t}»…`;await new Promise(z=>setTimeout(z,30));
     const x=new Float32Array(r.pcm.length);for(let i=0;i<x.length;i++)x[i]=r.pcm[i]/32767;
@@ -1778,7 +1786,7 @@ async function audReanalyze(){ // re-analiza los temas con audio guardado; no to
     try{if(s.id.startsWith('db-')){const {id,...doc}=s;await dbNS.doc('songs/'+s.k).set({...doc,...up})}Object.assign(s,up);if(!s.id.startsWith('db-'))store.set('songs',localSongs);
       await audTx('readwrite',st=>st.put({...r,txt:o.text},r.k));hechos++}catch(e){}
   }
-  renderLib();msg.textContent=`Listo: re-analicé ${hechos} tema${hechos===1?'':'s'}`+(mano?`; ${mano} no los toqué porque alguien los corrigió a mano`:'')+(nohay?`; ${nohay} ya no están en la biblioteca`:'')+'.';
+  renderLib();msg.textContent=`Listo: re-analicé ${hechos} tema${hechos===1?'':'s'}`+(mano?`; ${mano} no los toqué porque alguien los corrigió a mano`:'')+(nohay?`; ${nohay} ya no están en la biblioteca o son de otra persona`:'')+'.';
 }
 async function audExport(){ // un archivo con todos los audios guardados, para pasárselo a Claude
   const recs=await audAll();if(!recs.length)return;const head=[],parts=[];
@@ -2017,7 +2025,7 @@ function renderQ(){
   $('#qmHelp').textContent=qAuto?'El próximo tema entra solo, con la cuenta de dos compases.':'El próximo tema aparece en pantalla y arranca cuando alguien toca Contar.';
   $('#qItems').innerHTML=L.length?L.map((x,n)=>`<div class="qi${n===i?' on':i>=0&&n<i?' past':''}"><button class="t" data-act="qgo" data-id="${esc(x.id)}"${n===i?' aria-current="true"':''}><i>${n+1}</i><span><b>${esc(name(x))}</b><small>${esc([qMissing(x)?'ya no está en la biblioteca':x.a,x.by&&'la sumó '+x.by].filter(Boolean).join(' · '))}</small></span></button><button class="sq" data-act="qup" data-id="${esc(x.id)}" aria-label="Subir ${esc(name(x))}"${n?'':' disabled'}>↑</button><button class="sq" data-act="qdown" data-id="${esc(x.id)}" aria-label="Bajar ${esc(name(x))}"${n<L.length-1?'':' disabled'}>↓</button><button class="sq" data-act="qdel" data-id="${esc(x.id)}" aria-label="Sacar ${esc(name(x))}">✕</button></div>`).join(''):'<p class="empty" style="padding:16px 0">Todavía no hay temas. Tocá «Sumar temas» y después el + de los que quieras.</p>';
   $('#qClear').hidden=$('#qSaveBox').hidden=!L.length;
-  $('#qSaved').innerHTML=savedLists.length?savedLists.map(l=>`<div class="item"><span style="flex:1"><b>${esc(l.title)}</b><br><small class="status">${esc(l.items.length+(l.items.length===1?' tema: ':' temas: ')+l.items.map(x=>x.t).join(', ').slice(0,90))}</small></span><button data-act="qload" data-id="${esc(l.k)}">Sumar toda</button><button class="delb" data-act="qldel" data-id="${esc(l.k)}" aria-label="Borrar la lista ${esc(l.title)}">✕</button></div>`).join(''):'<p class="status">Todavía no guardaste ninguna.</p>';
+  $('#qSaved').innerHTML=savedLists.length?savedLists.map(l=>`<div class="item"><span style="flex:1"><b>${esc(l.title)}</b><br><small class="status">${esc(l.items.length+(l.items.length===1?' tema: ':' temas: ')+l.items.map(x=>x.t).join(', ').slice(0,90))}</small></span><button data-act="qload" data-id="${esc(l.k)}">Sumar toda</button>${isAdm||l.u===uid?`<button class="delb" data-act="qldel" data-id="${esc(l.k)}" aria-label="Borrar la lista ${esc(l.title)}">✕</button>`:''}</div>`).join(''):'<p class="status">Todavía no guardaste ninguna.</p>';
 }
 // mientras suena un tema se puede buscar y sumar otro sin cortarlo
 function renderNow(){const c=findSong(S.song),s=S.run&&c;$('#hNow').hidden=!s;$('#hResume').hidden=!c||!!s;if(s)$('#hNow').textContent='♪ Sonando: '+(s.title||'Sin título')+' · volver'}
@@ -2146,6 +2154,18 @@ async function joinFromLink(){
   $('#arrNick').value=nick;$('#arrName').textContent=roomName(code);$('#arrive').hidden=false;$('#home').scrollTop=0;
 }
 addEventListener('hashchange',joinFromLink);
+/* …/skore/#clave=… : habilita este dispositivo para corregir y borrar cualquier tema. La clave la conocen solo las reglas de Firestore */
+async function admFromLink(){
+  const m=/^#clave=([\w-]{20,80})$/.exec(location.hash);if(!m&&!store.get('adm',0))return;
+  if(m)history.replaceState(null,'',location.pathname+location.search);
+  if(!await waitFB(30000)){if(m)toast('No se pudo conectar. Abrí el link de nuevo.');return}
+  const ref=FB.doc(FB.db,'admins',uid);
+  try{
+    if(!(await FB.getDoc(ref)).exists()){if(!m){store.set('adm',0);return}await FB.setDoc(ref,{clave:m[1]})}
+    isAdm=true;store.set('adm',1);renderLib();renderQ();if(m)toast('Listo: desde acá podés corregir y borrar cualquier tema.');
+  }catch(e){if(m)toast('No se pudo habilitar este dispositivo. Fijate que el link esté completo.')}
+}
+addEventListener('hashchange',admFromLink);
 const roomMsg=t=>{$('#roomMsg').textContent=t};
 function renderRoom(){
   const now=Date.now(),ps=lastPeers.filter(p=>now-(+p.at||0)<PRES_VE||p.id===uid);
@@ -2232,8 +2252,8 @@ function act(a,el){
     case'tab':showTab(el.dataset.v);break;
     case'welgo':nick=$('#wNick').value.trim().slice(0,30);store.set('nick',nick);$('#nickIn').value=nick;store.set('inst',inst);store.set('wel',1);$('#welcome').hidden=true;break;
     case'smenu':{const s=findSong(el.dataset.id);if(!s)break;$('#mTitle').textContent=s.title||'Sin título';$('#mSub').textContent=[s.artist,songBpm(s)].filter(Boolean).join(' · ');
-      for(const b of ['#mAdd','#mEdit','#mDel'])$(b).dataset.id=s.id;$('#mEdit').textContent=s.builtin?'Copiar y editar':'Editar acordes y letra';
-      const d=$('#mDel');d.classList.remove('armed');d.textContent=s.builtin?'Sacar de mi biblioteca':'Borrar para todos';if(s.id.startsWith('lc-'))d.textContent='Borrar';show('#ovMenu');break}
+      for(const b of ['#mAdd','#mEdit','#mDel'])$(b).dataset.id=s.id;$('#mEdit').textContent=s.builtin?'Copiar y editar':isMine(s)?'Editar acordes y letra':'Corregir (queda como otra versión)';
+      const d=$('#mDel');d.hidden=!isMine(s);d.classList.remove('armed');d.textContent=s.builtin?'Sacar de mi biblioteca':'Borrar para todos';if(s.id.startsWith('lc-'))d.textContent='Borrar';show('#ovMenu');break}
     case'resume':showHome(false);render();break;
     case'jam':hideAll();if(inHome())showTab('jam');else{put('#jamBox','#jamInSheet');jamOpen();show('#ovJam')}break;
     case'jamex':{const x=JAMEX[+el.dataset.i];if(x){$('#jamP').value=x[1];$('#jamM').value=x[2];$('#jamBpm').value=x[3];jamPrev()}break}
@@ -2372,7 +2392,7 @@ fbReady.then(async F=>{
   },()=>{clearTimeout(timer);$('#libNote').textContent='No se pudo leer la biblioteca compartida.'});
   renderLib();renderRoom();uso(0);bugFlush().catch(()=>{});
 });
-rejoin();joinFromLink();
+rejoin();joinFromLink();admFromLink();
 }
 </script>
 <script type="module">
