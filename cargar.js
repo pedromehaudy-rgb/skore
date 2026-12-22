@@ -10,7 +10,7 @@ const vidOf=u=>{const m=String(u).trim().match(/(?:youtu\.be\/|[?&]v=|\/(?:embed
 // video de cada tema que ya estaba en la biblioteca (misma grabación, mismo largo)
 const VID={'5wlvw21o':'AHWFee9n0es','6uexmujy':'DArMVXIPMK4',c6857d5d:'C7jpvGaKVo8',ci8p5iyz:'WHF_PdQ6zIE',dh46aewy:'KvsC0FXhAwU',gq73v74c:'TX2vFXhFtNY',gte9875j:'EBOxcqE3l_4',mlahzdfz:'gSf-RRnuuYs',rja0l3f1:'34D7YSyKSDc',tcbidwne:'MVJl2xDrvsk',ucuf2zhk:'zQFkpx2EnD8',x6rp428l:'MlKFvEqXLxY'};
 const REDO=new Set(['ci8p5iyz','ucuf2zhk']); // cifrado que salió mal (Ojos Así, Octavo Día): se rehace con lo que se escuche
-let db=null,lib=[],mode='new',items=[],busy=false,cancel=false,last=null;
+let db=null,adm=false,lib=[],mode='new',items=[],busy=false,cancel=false,last=null;
 
 /* ---------- video ---------- */
 let P=null,pr=null,ended=false,verr=0,state=-1;
@@ -139,18 +139,21 @@ async function finish(it,rec,bpm){
     it.nuevo=true;it.st=`${old&&it.hecho==null?'rehecho':'guardado'} · ${c.bpm} bpm · ${c.key} · ${c.mode}`;it.hecho=1}
   it.cls='ok';
 }
+// las reglas dejan sumarle video a un tema que no tiene, pero cambiar lo demás solo a su dueño o a un dispositivo habilitado
+const puede=x=>adm||!!db&&x.u===db.uid;
 const rid=()=>Math.random().toString(36).slice(2,10);
 
 /* ---------- pantalla ---------- */
 function ready(){const n=mode==='new'?(vidOf($('#lk').value)&&$('#ti').value.trim()?1:0):items.filter(x=>x.on&&x.v&&x.cls!=='ok').length;$('#go').disabled=busy||!n||!db;return n}
 function paint(){
-  $('#q').innerHTML=items.map((x,i)=>`<li class="${x.cls||''}${x.now?' on':''}">${mode==='set'&&x.cls!=='ok'&&!busy?`<input type="checkbox" data-i="${i}" aria-label="Incluir ${esc(x.t)}"${x.on?' checked':''}>`:''}<span><b>${esc(x.t)}</b> <small>${esc(x.st||(x.v?x.redo?'se rehace el cifrado y se le suma el video':'listo para escuchar':'falta el link'))}</small></span>${x.cls==='ok'?`<a class="lk" href="aprender.html?s=${E(x.k)}#tocar">Aprender</a>`:busy?'':`<button class="ed" data-link="${i}">${x.v?'Cambiar video':'Poner link'}</button>`}</li>`).join('');
+  $('#q').innerHTML=items.map((x,i)=>`<li class="${x.cls||''}${x.now?' on':''}">${mode==='set'&&x.cls!=='ok'&&!busy&&!x.lock?`<input type="checkbox" data-i="${i}" aria-label="Incluir ${esc(x.t)}"${x.on?' checked':''}>`:''}<span><b>${esc(x.t)}</b> <small>${esc(x.st||(x.lock?'hay que rehacerlo: falta habilitar este navegador':x.v?x.redo?'se rehace el cifrado y se le suma el video':'listo para escuchar':'falta el link'))}</small></span>${x.cls==='ok'?`<a class="lk" href="aprender.html?s=${E(x.k)}#tocar">Aprender</a>`:busy||x.lock?'':`<button class="ed" data-link="${i}">${x.v?'Cambiar video':'Poner link'}</button>`}</li>`).join('');
   const n=ready();$('#go').textContent=mode==='new'?'Cargar todo':n===1?'Ponerle el video':`Empezar (${n} temas)`;
 }
 async function run(){
   if(busy)return;say();$('#res').innerHTML='';
   if(mode==='new'){const v=vidOf($('#lk').value),t=$('#ti').value.trim(),a=$('#ar').value.trim();
     const same=lib.find(x=>nrm(x.title)===nrm(t)&&(!a||!x.artist||nrm(x.artist)===nrm(a)));
+    if(same&&same.yt&&!puede(same)){say(`«${esc(same.title)}» ya está en la biblioteca con su video. <a href="aprender.html?s=${E(same.k)}#tocar">Abrirlo</a>. Si es otra versión, cambiale el título (por ejemplo, «en vivo») y cargala.`);return}
     items=[{v,t,a,k:same&&same.k,on:true}]}
   busy=true;cancel=false;$('#go').hidden=true;$('#stop').hidden=false;$('#form').hidden=true;$('#perm').hidden=true;
   let err='';
@@ -161,7 +164,7 @@ async function run(){
       try{
         const rec=await record(it.v,(v,d,c)=>{$('#now').textContent=c||'—';$('#tm').textContent=fmt(v)+' / '+fmt(d);$('#pg').style.width=(d?v/d*100:0)+'%'});
         it.st='sacando los acordes…';$('#now').textContent='…';paint();await finish(it,rec);if(L.length===1)last={it,rec};
-      }catch(e){if(e.stop)throw e;it.cls='bad';it.st=e.message}
+      }catch(e){if(e.stop)throw e;it.cls='bad';it.st=e.code==='permission-denied'?'la biblioteca no dejó guardarlo: este tema lo cargó otra persona':e.message}
       it.now=false;paint()}
   }catch(e){err=e.message;items.forEach(x=>{if(x.now){x.now=false;x.st=''}})}
   hush();try{P&&P.pauseVideo()}catch(e){}
@@ -188,9 +191,10 @@ addEventListener('beforeunload',e=>{if(busy)e.preventDefault()});
   if(mode==='new'){$('#form').hidden=false;$('#intro').textContent='Pegá el link y Skore arma todo de una vez: los acordes, la letra y el video sincronizado.';
     $('#ti').value=q.get('t')||'';$('#ar').value=q.get('a')||'';if(q.get('v')){$('#lk').value=q.get('v');$('#lk').oninput()}}
   else{$('#h1').textContent=k?'Ponerle el video':'Ponerles video a los temas cargados';$('#intro').textContent=k?'':'Suenan uno atrás del otro, enteros. Dejá la compu prendida: cada tema se guarda apenas termina, así que podés cortar y seguir después.'}
-  try{db=await openDb();lib=await db.all()}catch(e){console.error(e);say('No pude traer la biblioteca. Revisá la conexión y recargá la página.');return}
-  if(mode==='set'){items=lib.filter(x=>k?x.k===k:!x.yt).map(x=>({k:x.k,t:x.title,a:x.artist||'',v:VID[x.k]||'',on:!!VID[x.k],redo:REDO.has(x.k)&&!x.yt&&!!store.get('adm',0)}));$('#q').hidden=false;if(!items.length)say('Ya están todos con su video.')}
+  try{db=await openDb();lib=await db.all();adm=await db.admin().catch(()=>false)}catch(e){console.error(e);say('No pude traer la biblioteca. Revisá la conexión y recargá la página.');return}
+  if(mode==='set'){items=lib.filter(x=>k?x.k===k:!x.yt).map(x=>({k:x.k,t:x.title,a:x.artist||'',v:VID[x.k]||'',on:!!VID[x.k],redo:REDO.has(x.k)&&!x.yt})).map(x=>x.redo&&!puede(lib.find(y=>y.k===x.k))?{...x,on:false,lock:true}:x);
+    const fuera=items.filter(x=>x.lock).map(x=>'«'+esc(x.t)+'»').join(' y ');if(fuera)say('Por ahora queda sin pasar '+fuera+': hay que rehacer el cifrado y este navegador no está habilitado para corregir temas. Abrí una vez acá el link «Habilitar este dispositivo» que te pasó Claude y recargá esta página. Los demás los podés pasar igual.');$('#q').hidden=false;if(!items.length)say('Ya están todos con su video.')}
   paint();
 })();
-if(/[?&]sktest/.test(location.search))window.__ck={get items(){return items},get last(){return last},CP};
+if(/[?&]sktest/.test(location.search))window.__ck={finish,puede,get db(){return db},get adm(){return adm},get items(){return items},get last(){return last},CP};
 }
