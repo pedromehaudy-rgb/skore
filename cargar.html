@@ -19,6 +19,7 @@ h1{font:700 30px/1.1 "Barlow Condensed",sans-serif;margin:8px 0 6px}h2{font:700 
 p{margin:0 0 12px}.sub{color:var(--mute);font-size:15px}
 label{display:block;font-weight:700;margin:10px 0 4px}
 input{width:100%;font:inherit;color:inherit;min-height:48px;border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:0 14px}
+textarea{width:100%;font:inherit;color:inherit;border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:10px 14px;resize:vertical}li input.tt{min-height:40px;padding:0 10px;font-weight:700}
 button,.abtn{font:inherit;color:inherit;min-height:48px;border:1px solid var(--line);background:var(--panel);border-radius:12px;padding:0 18px;cursor:pointer;display:inline-flex;align-items:center;text-decoration:none}
 button.pri,.abtn.pri{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:700}button:disabled{opacity:.5;cursor:default}
 :focus-visible{outline:3px solid var(--ch);outline-offset:2px}:where([hidden]){display:none!important}
@@ -43,6 +44,12 @@ li.ok small{color:light-dark(#1a7f4b,#6fd3a0)}li.bad small{color:light-dark(#b42
   <form id="form" hidden>
     <label for="lk">Link de YouTube</label><input id="lk" autocomplete="off" placeholder="https://www.youtube.com/watch?v=…">
     <div class="g2"><div><label for="ti">Título</label><input id="ti" autocomplete="off"></div><div><label for="ar">Artista</label><input id="ar" autocomplete="off"></div></div>
+    <p style="margin:12px 0 0"><a class="lk" href="cargar.html?lista">Cargar un disco o una lista entera</a></p>
+  </form>
+  <form id="formL" hidden>
+    <label for="lks">Link de la lista, o los links de los temas uno por renglón</label><textarea id="lks" rows="2" placeholder="https://www.youtube.com/playlist?list=…"></textarea>
+    <div class="row"><button type="button" id="trae">Traer los temas</button></div>
+    <div id="arw" hidden><label for="arl">Artista de todos los temas</label><input id="arl" autocomplete="off" placeholder="Dejalo vacío si son de varios"></div>
   </form>
   <ol id="q" hidden></ol>
   <div class="vid" id="vid" hidden><div id="yt"></div></div>
@@ -56,6 +63,6 @@ li.ok small{color:light-dark(#1a7f4b,#6fd3a0)}li.bad small{color:light-dark(#b42
 <script src="medidas.js?v=1"></script>
 <script src="teoria.js?v=6"></script>
 <script src="sync.js?v=2"></script>
-<script src="cargar.js?v=9"></script>
+<script src="cargar.js?v=10"></script>
 </body>
 </html>

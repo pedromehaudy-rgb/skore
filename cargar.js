@@ -10,16 +10,16 @@ const vidOf=u=>{const m=String(u).trim().match(/(?:youtu\.be\/|[?&]v=|\/(?:embed
 // video de cada tema que ya estaba en la biblioteca (misma grabación, mismo largo)
 const VID={'5wlvw21o':'AHWFee9n0es','6uexmujy':'DArMVXIPMK4',c6857d5d:'C7jpvGaKVo8',ci8p5iyz:'WHF_PdQ6zIE',dh46aewy:'KvsC0FXhAwU',gq73v74c:'TX2vFXhFtNY',gte9875j:'EBOxcqE3l_4',mlahzdfz:'gSf-RRnuuYs',rja0l3f1:'34D7YSyKSDc',tcbidwne:'MVJl2xDrvsk',ucuf2zhk:'zQFkpx2EnD8',x6rp428l:'MlKFvEqXLxY'};
 const REDO=new Set(['ci8p5iyz','ucuf2zhk','c6857d5d']); // cifrado que salió mal (Ojos Así, Octavo Día, Sombra de Ti): se rehace con lo que se escuche
+const listOf=u=>{const m=String(u).match(/[?&]list=([\w-]{12,})/);return m?m[1]:''};
 let db=null,adm=false,lib=[],mode='new',items=[],busy=false,cancel=false,last=null;
 
 /* ---------- video ---------- */
-let P=null,pr=null,ended=false,verr=0,state=-1;
+let P=null,pr=null,api=null,ended=false,verr=0,state=-1;
 function player(id){
+  if(!id)return window.YT&&YT.Player?Promise.resolve():(api=api||new Promise((ok,ko)=>{window.onYouTubeIframeAPIReady=()=>ok();const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';s.onerror=()=>{api=null;ko(new Error('No pude cargar el reproductor de YouTube.'))};document.head.appendChild(s)}));
   $('#vid').hidden=false;
-  if(!pr)pr=new Promise((ok,ko)=>{
-    window.onYouTubeIframeAPIReady=()=>{P=new YT.Player('yt',{videoId:id,playerVars:{playsinline:1,rel:0,origin:location.origin},events:{onReady:()=>ok(P),
-      onStateChange:e=>{state=e.data;if(e.data===0)ended=true;if(e.data===5||e.data===1||e.data===-1)meta()},onError:e=>{verr=e.data;meta()}}})};
-    const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';s.onerror=()=>{pr=null;ko(new Error('No pude cargar el reproductor de YouTube.'))};document.head.appendChild(s)});
+  if(!pr){pr=player('').then(()=>new Promise(ok=>{P=new YT.Player('yt',{videoId:id,playerVars:{playsinline:1,rel:0,origin:location.origin},events:{onReady:()=>ok(P),
+      onStateChange:e=>{state=e.data;if(e.data===0)ended=true;if(e.data===5||e.data===1||e.data===-1)meta()},onError:e=>{verr=e.data;meta()}}})}));pr.catch(()=>{pr=null})}
   else if(cur!==id)pr=pr.then(()=>{verr=0;P.cueVideoById(id);return P});
   cur=id;return pr;
 }
@@ -33,10 +33,43 @@ function meta(){
   // antes de darle play el reproductor no dice de quién es: se le pregunta a YouTube por el link
   if(!d.author)fetch('https://www.youtube.com/oembed?format=json&url='+E('https://www.youtube.com/watch?v='+d.video_id)).then(r=>r.json()).then(j=>{if(filled===d.video_id&&!busy&&!$('#ar').value)fillIn(j.title||d.title,j.author_name)}).catch(()=>{});
 }
-function fillIn(title,author){
-  const cl=x=>x.replace(/[\(\[][^)\]]*(official|oficial|video|audio|lyric|letra|hd|4k|remaster|visualizer)[^)\]]*[\)\]]/ig,'').replace(/\s*[|│].*$/,'').replace(/\s+/g,' ').trim();
+function clean(title,author){
+  const cl=x=>x.replace(/[\(\[][^)\]]*(official|oficial|video|audio|lyric|letra|hd|4k|remaster|visualizer)[^)\]]*[\)\]]/ig,'').replace(/\s*[|│].*$/,'').replace(/^\d{1,2}(?:[.)]\s*|\s*-\s+)(?=\D)/,'').replace(/\s+/g,' ').trim();
   let t=cl(title),a=String(author||'').replace(/\s*-\s*Topic$/i,'').replace(/VEVO$/,'').trim();const m=t.match(/^(.+?)\s+[-–—]\s+(.+)$/);if(m){a=m[1].trim();t=m[2].trim()}
-  if(/^release$/i.test(a))a='';$('#ti').value=t;$('#ar').value=a;ready();
+  if(/^release$/i.test(a))a='';return {t,a};
+}
+function fillIn(title,author){const {t,a}=clean(title,author);$('#ti').value=t;$('#ar').value=a;ready()}
+
+/* ---------- un disco o una lista: un solo link y sale la tanda armada ---------- */
+// el reproductor de YouTube dice qué videos tiene la lista. Va en un reproductor propio que después se saca: reusarlo puede devolver la lista anterior
+async function videosDe(list){
+  $('#vid').hidden=false;const box=$('#vid').appendChild(document.createElement('div'));let y=null,bad=0;
+  try{
+    await player('');y=await new Promise((ok,ko)=>{const q=new YT.Player(box,{playerVars:{playsinline:1,rel:0,origin:location.origin},events:{onReady:()=>ok(q),onError:()=>{bad=1}}});setTimeout(()=>ko(new Error('YouTube no contestó. Probá de nuevo.')),15000)});
+    y.cuePlaylist({listType:'playlist',list});
+    for(let i=0;i<75&&!bad;i++){await wait(200);const g=y.getPlaylist&&y.getPlaylist();if(g&&g.length)return [...g]}
+    throw new Error('No pude leer esa lista. Fijate que sea pública, o pegá los links de los temas, uno por renglón.');
+  }finally{try{y&&y.destroy()}catch(e){}[...$('#vid').children].forEach(x=>{if(x.id!=='yt')x.remove()});$('#vid').hidden=true}
+}
+const datos=v=>fetch('https://www.youtube.com/oembed?format=json&url='+E('https://www.youtube.com/watch?v='+v)).then(r=>{if(!r.ok)throw r.status;return r.json()});
+const igual=(t,a)=>lib.find(x=>nrm(x.title)===nrm(t)&&(!a||!x.artist||nrm(x.artist)===nrm(a)));
+// un tema que ya está con su video no se vuelve a pasar; si está sin video, solo se le suma
+function ubicar(it){if(it.cls==='ok')return;const s=it.v&&lib.find(x=>ytOk(x)&&x.yt.v===it.v)||it.t&&igual(it.t,it.a),ya=s&&ytOk(s);it.k=s?s.k:undefined;const no=!!(ya||s&&s.yt&&!puede(s));if(no&&!it.ya)it.on=false;else if(!no&&it.ya&&it.v)it.on=true;it.ya=no;it.st=no?'ya está en la biblioteca':it.v?s?'ya está cargado: se le suma el video':'':it.st}
+let leyendo=false;
+async function traer(){
+  if(leyendo||busy)return;const tx=$('#lks').value,L=listOf(tx),vs=[...new Set(tx.split(/\s+/).map(vidOf).filter(Boolean))];say();
+  if(!L&&!vs.length){say('Ahí no hay ningún link de YouTube. Pegá el de la lista, o los de los temas, uno por renglón.');return}
+  leyendo=true;$('#trae').disabled=true;$('#trae').textContent='Buscando los temas…';
+  try{
+    const ids=vs.length>1||!L?vs:await videosDe(L);
+    items=await Promise.all(ids.map(async v=>{try{const j=await datos(v);return {v,...clean(j.title,j.author_name),on:true}}
+      catch(e){return {v:'',t:'Video '+v,a:'',on:false,cls:'bad',st:e===401||e===403?'el dueño no deja usarlo fuera de YouTube: poné otro link':'no pude abrir ese video: poné otro link'}}}));
+    const n={};items.forEach(x=>{if(x.a)n[x.a]=(n[x.a]||0)+1});const top=Object.entries(n).sort((p,q)=>q[1]-p[1])[0];$('#arl').value=top&&top[1]>items.length*.6?top[0]:'';
+    items.forEach(ubicar);$('#arw').hidden=false;$('#q').hidden=false;$('#res').innerHTML='';
+    if(L&&vs.length<2)history.replaceState(null,'','?lista='+E(L));
+    $('#go').hidden=false;$('#perm').hidden=false;
+  }catch(e){say(esc(e.message||e))}
+  leyendo=false;$('#trae').disabled=false;$('#trae').textContent='Traer los temas';paint();
 }
 
 /* ---------- escuchar esta pestaña ---------- */
@@ -98,6 +131,7 @@ async function record(id,onp){
   // con el video anterior todavía puesto, el reloj y el largo son los del otro: esperar al que corresponde
   P.seekTo(0,true);P.playVideo();for(let i=0;i<100&&!cancel;i++){const d=P.getVideoData&&P.getVideoData();if(verr||d&&d.video_id===id&&(P.getCurrentTime()||0)<8&&P.getDuration()>0&&state===1)break;if(i%8===7)P.playVideo();await wait(100)}
   if(!verr&&(P.getVideoData()||{}).video_id!==id)throw new Error('el video no arrancó');
+  if(P.getDuration()>900)throw new Error('dura más de 15 minutos: tiene que ser un video por tema');
   ended=false;
   const log=[],t0=performance.now();let lastV=0,lastMove=t0,q=0;
   while(!ended){
@@ -174,10 +208,10 @@ const puede=x=>adm||!!db&&x.u===db.uid;
 const rid=()=>Math.random().toString(36).slice(2,10);
 
 /* ---------- pantalla ---------- */
-function ready(){const n=mode==='new'?(vidOf($('#lk').value)&&$('#ti').value.trim()?1:0):items.filter(x=>x.on&&x.v&&x.cls!=='ok').length;$('#go').disabled=busy||!n||!db;return n}
+function ready(){const n=leyendo?0:mode==='new'?(vidOf($('#lk').value)&&$('#ti').value.trim()?1:0):items.filter(x=>x.on&&x.v&&x.t&&x.cls!=='ok').length;$('#go').disabled=busy||!n||!db;return n}
 function paint(){
-  $('#q').innerHTML=items.map((x,i)=>`<li class="${x.cls||''}${x.now?' on':''}">${mode==='set'&&x.cls!=='ok'&&!busy&&!x.lock?`<input type="checkbox" data-i="${i}" aria-label="Incluir ${esc(x.t)}"${x.on?' checked':''}>`:''}<span><b>${esc(x.t)}</b> <small>${esc(x.st||(x.lock?'falta habilitar este navegador':x.rec?'ya se escuchó: se rehace el cifrado en un momento':x.v?x.redo?'se rehace el cifrado y se le suma el video':'listo para escuchar':'falta el link'))}</small></span>${x.cls==='ok'?`<a class="lk" href="aprender.html?s=${E(x.k)}#tocar">Aprender</a>`:busy||x.lock?'':`<button class="ed" data-link="${i}">${x.v?'Cambiar video':'Poner link'}</button>`}</li>`).join('');
-  const n=ready();$('#go').textContent=mode==='new'?'Cargar todo':n===1?(items.some(x=>x.on&&x.rec)?'Rehacer el cifrado':'Ponerle el video'):`Empezar (${n} temas)`;
+  $('#q').innerHTML=items.map((x,i)=>`<li class="${x.cls||''}${x.now?' on':''}">${mode!=='new'&&x.cls!=='ok'&&!busy&&!x.lock&&!x.ya?`<input type="checkbox" data-i="${i}" aria-label="Incluir ${esc(x.t)}"${x.on?' checked':''}>`:''}<span>${mode==='lista'&&x.cls!=='ok'&&!busy&&!x.ya?`<input class="tt" data-t="${i}" aria-label="Título" value="${esc(x.t)}">`:`<b>${esc(x.t)}</b> `}<small>${mode==='lista'&&x.a&&!$('#arl').value?esc(x.a)+' · ':''}${esc(x.st||(x.lock?'falta habilitar este navegador':x.rec?'ya se escuchó: se rehace el cifrado en un momento':x.v?x.redo?'se rehace el cifrado y se le suma el video':'listo para escuchar':'falta el link'))}</small></span>${x.cls==='ok'||x.ya?`<a class="lk" href="aprender.html?s=${E(x.k)}#tocar">Aprender</a>`:busy||x.lock?'':`<button class="ed" data-link="${i}">${x.v?'Cambiar video':'Poner link'}</button>`}</li>`).join('');
+  const n=ready();$('#go').textContent=mode==='new'?'Cargar todo':mode==='lista'?n===1?'Cargar 1 tema':`Cargar ${n} temas`:n===1?(items.some(x=>x.on&&x.rec)?'Rehacer el cifrado':'Ponerle el video'):`Empezar (${n} temas)`;
 }
 async function run(){
   if(busy)return;say();$('#res').innerHTML='';
@@ -185,10 +219,10 @@ async function run(){
     const same=lib.find(x=>nrm(x.title)===nrm(t)&&(!a||!x.artist||nrm(x.artist)===nrm(a)));
     if(same&&ytOk(same)&&!puede(same)){say(`«${esc(same.title)}» ya está en la biblioteca con su video. <a href="aprender.html?s=${E(same.k)}#tocar">Abrirlo</a>. Si es otra versión, cambiale el título (por ejemplo, «en vivo») y cargala.`);return}
     items=[{v,t,a,k:same&&same.k,on:true}]}
-  busy=true;cancel=false;$('#go').hidden=true;$('#stop').hidden=false;$('#form').hidden=true;$('#perm').hidden=true;
+  busy=true;cancel=false;$('#go').hidden=true;$('#stop').hidden=false;$('#form').hidden=$('#formL').hidden=true;$('#perm').hidden=true;
   let err='';
   try{
-    const L=items.filter(x=>x.on&&x.v&&x.cls!=='ok');
+    const L=items.filter(x=>x.on&&x.v&&x.t&&x.cls!=='ok');
     if(L.some(x=>!x.rec))await listen();$('#live').hidden=false;$('#q').hidden=false;
     for(let i=0;i<L.length;i++){const it=L[i];it.now=true;it.cls='';it.st=it.rec?'sacando los acordes…':'escuchando…';paint();$('#wh').textContent=it.rec?'Rehaciendo «'+it.t+'» con lo que ya se escuchó.':(L.length>1?`Tema ${i+1} de ${L.length} · `:'')+'Escuchando «'+it.t+'». Podés usar otras pestañas, pero no cierres esta ni la silencies.';
       try{
@@ -201,7 +235,8 @@ async function run(){
   busy=false;$('#stop').hidden=true;$('#go').hidden=false;$('#live').hidden=true;$('#perm').hidden=false;if(err)say(err);
   const ok=items.filter(x=>x.cls==='ok');
   if(mode==='new'){if(ok.length)done();else{$('#form').hidden=false;$('#q').hidden=!items.length||!!err}}
-  paint();if(mode==='set'&&!items.some(x=>x.cls!=='ok')){$('#go').hidden=true;$('#perm').hidden=true}
+  if(mode==='lista'){$('#formL').hidden=false;const m=ok.length,f=items.filter(x=>x.cls==='bad').length;if(m)$('#res').innerHTML=`<h2>${m===1?'Entró 1 tema':`Entraron ${m} temas`}${f?`, ${f===1?'falló 1':`fallaron ${f}`}`:''}</h2><p class="sub">Ya están en la biblioteca con acordes, letra y video.</p>`}
+  paint();if(mode!=='new'&&!items.some(x=>x.cls!=='ok'&&!x.ya)){$('#go').hidden=true;$('#perm').hidden=true}
 }
 function done(){
   const it=items[0];$('#go').hidden=true;$('#perm').hidden=true;$('#vid').hidden=true;
@@ -209,23 +244,29 @@ function done(){
 }
 $('#go').onclick=run;$('#stop').onclick=()=>{cancel=true};$('#form').onsubmit=e=>e.preventDefault();
 $('#res').onclick=async e=>{const m=+(e.target.dataset||{}).bpm;if(!m||!last)return;e.target.disabled=true;e.target.textContent='Calculando…';try{await finish(last.it,last.rec,last.it.bpm*m);done();paint()}catch(x){say(esc(x.message))}};
+$('#q').oninput=e=>{const i=(e.target.dataset||{}).t;if(i!=null){items[+i].t=e.target.value.trim();ready()}};
+$('#q').onchange=e=>{const i=(e.target.dataset||{}).t;if(i!=null){ubicar(items[+i]);setTimeout(paint,150)}}; // con demora, para no comerse el clic en el botón de al lado
+$('#trae').onclick=traer;$('#formL').onsubmit=e=>e.preventDefault();$('#arl').onchange=e=>{const a=e.target.value.trim();if(a)items.forEach(x=>{if(x.cls!=='ok'){x.a=a;ubicar(x)}});setTimeout(paint,150)};
 $('#q').onclick=e=>{const b=e.target.dataset||{};if(b.i!=null){items[+b.i].on=e.target.checked;paint()}else if(b.link!=null){const it=items[+b.link],li=e.target.closest('li');
   li.innerHTML=`<span><b>${esc(it.t)}</b><input aria-label="Link de YouTube de ${esc(it.t)}" placeholder="Pegá el link de YouTube"></span><button class="ed" type="button">Listo</button>`;const inp=li.querySelector('input');inp.focus();
-  li.querySelector('button').onclick=ev=>{ev.stopPropagation();const v=vidOf(inp.value);if(v){if(v!==it.v)it.rec=null;it.v=v;it.on=true;it.cls='';it.st=''}else if(inp.value.trim()){inp.value='';inp.placeholder='Ese link no es de un video de YouTube';return}paint()}}};
-let lt=0;$('#lk').oninput=()=>{clearTimeout(lt);say();ready();lt=setTimeout(()=>{const v=vidOf($('#lk').value);if(v)player(v).then(meta).catch(e=>say(e.message))},300)};
+  li.querySelector('button').onclick=ev=>{ev.stopPropagation();const v=vidOf(inp.value);if(v){if(v!==it.v)it.rec=null;it.v=v;it.on=true;it.cls='';it.st='';if(mode==='lista')datos(v).then(j=>{if(/^Video /.test(it.t))Object.assign(it,clean(j.title,j.author_name));ubicar(it);paint()}).catch(()=>{})}else if(inp.value.trim()){inp.value='';inp.placeholder='Ese link no es de un video de YouTube';return}paint()}}};
+let lt=0;$('#lk').oninput=()=>{clearTimeout(lt);say();ready();lt=setTimeout(()=>{const v=vidOf($('#lk').value),l=listOf($('#lk').value);if(l&&!v){location.href='cargar.html?lista='+E(l);return}if(v)player(v).then(meta).catch(e=>say(e.message))},300)};
 $('#ti').oninput=ready;$('#med').onclick=()=>SkoreMedidas.download();
 addEventListener('beforeunload',e=>{if(busy)e.preventDefault()});
 (async()=>{
-  const q=new URLSearchParams(location.search),k=q.get('k');mode=k||q.has('completar')?'set':'new';
+  const q=new URLSearchParams(location.search),k=q.get('k');mode=k||q.has('completar')?'set':q.has('lista')?'lista':'new';
   if(!(navigator.mediaDevices&&navigator.mediaDevices.getDisplayMedia))say('Para cargar temas con el video usá la compu, con Chrome o Edge.');
   if(mode==='new'){$('#form').hidden=false;$('#intro').textContent='Pegá el link y Musikero arma todo de una vez: los acordes, la letra y el video sincronizado.';
     $('#ti').value=q.get('t')||'';$('#ar').value=q.get('a')||'';if(q.get('v')){$('#lk').value=q.get('v');$('#lk').oninput()}}
+  else if(mode==='lista'){$('#formL').hidden=false;$('#go').hidden=true;$('#perm').hidden=true;$('#h1').textContent='Cargar un disco o una lista';$('#intro').textContent='Pegá el link de la lista de YouTube y salen todos los temas. Después suenan uno atrás del otro, enteros, y cada uno se guarda apenas termina: podés cortar y seguir otro día con el mismo link.';
+    const l=q.get('lista');if(l)$('#lks').value='https://www.youtube.com/playlist?list='+l}
   else{$('#h1').textContent=k?'Ponerle el video':'Ponerles video a los temas cargados';$('#intro').textContent=k?'':'Suenan uno atrás del otro, enteros. Dejá la compu prendida: cada tema se guarda apenas termina, así que podés cortar y seguir después.'}
   try{db=await openDb();lib=await db.all();adm=await db.admin().catch(()=>false)}catch(e){console.error(e);say('No pude traer la biblioteca. Revisá la conexión y recargá la página.');return}
   if(mode==='set'){items=lib.filter(x=>k?x.k===k:!ytOk(x)).map(x=>({k:x.k,t:x.title,a:x.artist||'',v:VID[x.k]||'',on:!!VID[x.k],redo:REDO.has(x.k)&&!ytOk(x)})).map(x=>{const o=lib.find(y=>y.k===x.k);return (x.redo||o.yt)&&!puede(o)?{...x,on:false,lock:true}:x});
     const fuera=items.filter(x=>x.lock).map(x=>'«'+esc(x.t)+'»').join(' y ');if(fuera)say('Este navegador no está habilitado para corregir temas, así que por ahora queda sin pasar '+fuera+'. Abrí una vez acá el link «Habilitar este dispositivo» que te pasó Claude y recargá esta página. '+(items.some(x=>!x.lock)?'Los demás los podés pasar igual.':''));$('#q').hidden=false;if(!items.length)say('Ya están todos con su video.')}
+  if(mode==='lista'&&$('#lks').value)await traer();
   if(mode==='set'){await yaMedido();if(items.some(x=>x.on)&&items.every(x=>x.rec||!x.on)){$('#perm').hidden=true;$('#intro').textContent='No hace falta volver a escucharlo: alcanza con tocar el botón.'}}
   paint();medBtn();
 })();
-if(/[?&]sktest/.test(location.search))window.__ck={finish,puede,get db(){return db},get adm(){return adm},get items(){return items},get last(){return last},CP};
+if(/[?&]sktest/.test(location.search))window.__ck={clean,traer,ubicar,finish,puede,get db(){return db},get adm(){return adm},get items(){return items},get last(){return last},CP};
 }

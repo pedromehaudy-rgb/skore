@@ -512,6 +512,7 @@ C*2   D   Em*0.5
   <h2>Agregar canción</h2>
   <div class="pconly" style="margin-bottom:18px"><label for="adL">Link de YouTube</label><input id="adL" autocomplete="off" placeholder="https://www.youtube.com/watch?v=…">
     <div class="row" style="margin-top:12px"><button class="primary" data-act="adyt">Cargar todo con el video</button></div>
+    <p style="margin:10px 0 0"><a href="cargar.html?lista" style="color:var(--ch);font-weight:700">Cargar un disco o una lista de YouTube</a></p>
     <p class="status" id="adLm">Acordes, letra y video sincronizado en una sola pasada, y queda listo para aprenderlo.</p></div>
   <p class="status" style="margin-top:0"><b class="pconly">O sin video: </b>Poné el tema a sonar y Musikero saca solo el tempo, el tono, los acordes compás por compás y la letra.</p>
   <div class="grid2"><div><label for="adT">Título</label><input id="adT" autocomplete="off"></div><div><label for="adA">Artista</label><input id="adA" autocomplete="off"></div></div>
@@ -2350,7 +2351,7 @@ function act(a,el){
     case'next':move(1);break;
     case'new':openAdd();break;
     case'adhand':hideAll();openEditor(null);if($('#adT').value)$('#fT').value=$('#adT').value;if($('#adA').value)$('#fA').value=$('#adA').value;break;
-    case'adyt':{const u=$('#adL').value.trim();if(!/(?:youtu\.be\/|[?&]v=|\/(?:embed|shorts|live)\/)[\w-]{11}/.test(u)){$('#adLm').textContent='Pegá el link de un video de YouTube.';$('#adL').focus();break}location.href='cargar.html?v='+encodeURIComponent(u)+'&t='+encodeURIComponent($('#adT').value.trim())+'&a='+encodeURIComponent($('#adA').value.trim());break}
+    case'adyt':{const u=$('#adL').value.trim(),li=/[?&]list=([\w-]{12,})/.exec(u);if(li&&!/[?&]v=/.test(u)&&!/youtu\.be\//.test(u)){location.href='cargar.html?lista='+encodeURIComponent(li[1]);break}if(!/(?:youtu\.be\/|[?&]v=|\/(?:embed|shorts|live)\/)[\w-]{11}/.test(u)){$('#adLm').textContent='Pegá el link de un video de YouTube.';$('#adL').focus();break}location.href='cargar.html?v='+encodeURIComponent(u)+'&t='+encodeURIComponent($('#adT').value.trim())+'&a='+encodeURIComponent($('#adA').value.trim());break}
     case'adtab':adStart('tab');break;
     case'btopen':hideAll();btMode(false);show('#ovBatch');btRender();break;
     case'btdisco':hideAll();btMode(true);show('#ovBatch');btRender();break;
