@@ -81,6 +81,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .tabs button[aria-current=page]{color:var(--ink);border-top-color:var(--live)}
 @media(min-width:820px){.tabs{position:static;border:1px solid var(--line);border-radius:14px;padding:0 6px}.tabs button{flex-direction:row;justify-content:center;gap:8px;font-size:15px;min-height:50px;border-top:0;border-bottom:3px solid transparent}.tabs button[aria-current=page]{border-bottom-color:var(--live)}.home{padding-bottom:40px}}
 .x{margin-left:12px}.pane h2{margin:0 0 8px;font-size:30px;line-height:1.1}.pane h3{font-size:22px;margin:18px 0 4px}
+.abtn{display:inline-flex;align-items:center;min-height:50px;padding:0 18px;border-radius:10px;background:var(--ink);color:var(--bg);font-weight:700;text-decoration:none}#jamInPane h2{display:none}
 .rcard{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:18px}
 .ron{display:flex;gap:16px;align-items:center;flex-wrap:wrap}.ron>div:last-child{flex:1 1 130px;min-width:0}
 .peers{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 22px}.peer{background:light-dark(#e3effa,#1b3354);border-radius:999px;padding:7px 14px}
@@ -123,7 +124,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 </style>
 <header class="top">
   <div class="hrow">
-    <button class="ib" data-act="lib" aria-label="Volver a canciones"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.500 4L6.500 10l6 6"/></svg></button>
+    <button class="ib" data-act="lib" aria-label="Volver a los temas"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.500 4L6.500 10l6 6"/></svg></button>
     <div class="ttl"><b id="songName">Canciones</b><small id="songMeta"></small></div>
     <button class="jamed" data-act="jam" id="jamEd" hidden>Progresión</button>
     <button class="roombtn" data-act="room" id="roomBtn">Sala</button>
@@ -310,14 +311,20 @@ label{display:block;font-size:14px;color:var(--mute);margin:12px 0 4px}
   <div class="hwrap">
     <div class="hhead"><h1 class="brand">Skore<i>.</i></h1><button class="roombtn" id="hRoom" data-act="room" hidden></button></div>
     <div class="band" aria-hidden="true"><i></i><svg width="24" height="24" viewBox="0 0 26 26"><g stroke="#f2a900" stroke-width="2" stroke-linecap="round"><path d="M13 1v4M13 21v4M1 13h4M21 13h4M4.5 4.5l2.8 2.8M18.7 18.7l2.8 2.8M4.5 21.5l2.8-2.8M18.7 7.3l2.8-2.8"/></g><circle cx="13" cy="13" r="5.5" fill="#f2a900"/></svg><i></i></div>
-    <nav class="tabs" aria-label="Secciones"><button data-act="tab" data-v="canciones"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0a3 3 0 0 1 6 0M20 16a3 3 0 1 1-6 0a3 3 0 0 1 6 0"/></svg>Canciones</button><button data-act="tab" data-v="sala"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11a3.5 3.5 0 1 0 0-7a3.5 3.5 0 0 0 0 7M2 20c0-4 3-6 7-6s7 2 7 6M16 4.500a3.500 3.500 0 0 1 0 6M18.500 14.500c2.300 .8 3.500 2.700 3.500 5.500"/></svg>Sala</button><button data-act="tab" data-v="jam"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18V8M9 18V4M14 18v-7M19 18V6"/></svg>Jam</button><button data-act="tab" data-v="afinador"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17a9 9 0 0 1 18 0M12 17l4-6"/></svg>Afinador</button></nav>
+    <nav class="tabs" aria-label="Secciones"><button data-act="tab" data-v="tocar"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0a3 3 0 0 1 6 0M20 16a3 3 0 1 1-6 0a3 3 0 0 1 6 0"/></svg>Tocar</button><button data-act="tab" data-v="aprender"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9l10-5 10 5-10 5zM6 11.500v5c3 3 9 3 12 0v-5M22 9v6"/></svg>Aprender</button><button data-act="tab" data-v="sala"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11a3.5 3.5 0 1 0 0-7a3.5 3.5 0 0 0 0 7M2 20c0-4 3-6 7-6s7 2 7 6M16 4.500a3.500 3.500 0 0 1 0 6M18.500 14.500c2.300 .8 3.500 2.700 3.500 5.500"/></svg>Sala</button><button data-act="tab" data-v="afinador"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17a9 9 0 0 1 18 0M12 17l4-6"/></svg>Afinador</button></nav>
+    <div class="seg" id="subTocar" role="group" aria-label="Qué tocar"><button data-act="tab" data-v="canciones">Covers</button><button data-act="tab" data-v="jam">Jam</button></div>
     <button class="nowbtn" data-act="resume" id="hNow" hidden></button>
     <div class="pane" data-tab="canciones">
       <button class="resume" data-act="resume" id="hResume"><span><small id="hrLbl">Seguir tocando</small><b id="hrTitle">—</b><small id="hrMeta"></small></span><span class="go"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M7 4l13 8-13 8z"/></svg></span></button>
-      <div class="hlh"><h2>Canciones</h2><button data-act="new" style="font-weight:700">+ Agregar</button></div>
+      <div class="hlh"><h2>Covers</h2><button data-act="new" style="font-weight:700">+ Agregar</button></div>
       <input id="hq" placeholder="Buscar por título o artista" aria-label="Buscar canciones" autocomplete="off" style="margin-top:10px">
       <p class="status" id="libNote"></p>
       <div id="homeList"></div>
+    </div>
+    <div class="pane" data-tab="aprender" hidden>
+      <h2>Aprender</h2>
+      <p style="margin:0 0 14px">Vas a poder aprender un tema mirando el video, con los acordes al lado. Lo estamos armando: por ahora hay una prueba con un solo tema.</p>
+      <a class="abtn" href="aprender.html">Probar con «Amores como el nuestro»</a>
     </div>
     <div class="pane" data-tab="sala" hidden>
       <div id="roomOff" class="rcard">
@@ -1866,14 +1873,16 @@ function renderHome(){
 }
 /* Inicio: cuatro secciones con la barra de abajo. La lista y el jam son una sola caja cada uno:
    se muestran en su sección o, mientras se toca, en una hoja encima de la canción. */
-let tab='canciones';
+let tab='canciones',sub='canciones'; // Tocar tiene dos partes: covers (canciones) y jam
 const put=(box,host)=>{if($(box).parentNode!==$(host))$(host).appendChild($(box))};
 const inHome=()=>!$('#home').hidden;
 function showHome(v){$('#home').hidden=!v;if(v)showTab(tab);else tunStop()}
 function showTab(t){
-  tab=t;$('#home').hidden=false;
+  if(t==='tocar')t=sub;const tk=t==='canciones'||t==='jam';if(tk)sub=t;
+  tab=t;$('#home').hidden=false;$('#subTocar').hidden=!tk;
   document.querySelectorAll('.pane').forEach(p=>{p.hidden=p.dataset.tab!==t});
-  document.querySelectorAll('.tabs button').forEach(b=>b.dataset.v===t?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
+  document.querySelectorAll('#subTocar button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===t));
+  document.querySelectorAll('.tabs button').forEach(b=>b.dataset.v===(tk?'tocar':t)?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
   if(t!=='afinador')tunStop();
   if(t==='sala'){put('#listBox','#listInPane');$('#nickIn').value=$('#nickIn').value||nick;qMsg('')}
   if(t==='jam'){put('#jamBox','#jamInPane');jamOpen()}
