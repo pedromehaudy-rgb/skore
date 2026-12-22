@@ -34,14 +34,15 @@ function meta(){
   if(!d.author)fetch('https://www.youtube.com/oembed?format=json&url='+E('https://www.youtube.com/watch?v='+d.video_id)).then(r=>r.json()).then(j=>{if(filled===d.video_id&&!busy&&!$('#ar').value)fillIn(j.title||d.title,j.author_name)}).catch(()=>{});
 }
 function clean(title,author){
-  const cl=x=>x.replace(/[\(\[][^)\]]*(official|oficial|video|audio|lyric|letra|hd|4k|remaster|visualizer)[^)\]]*[\)\]]/ig,'').replace(/\s*[|│].*$/,'').replace(/^\d{1,2}(?:[.)]\s*|\s*-\s+)(?=\D)/,'').replace(/\s+/g,' ').trim();
-  let t=cl(title),a=String(author||'').replace(/\s*-\s*Topic$/i,'').replace(/VEVO$/,'').trim();const m=t.match(/^(.+?)\s+[-–—]\s+(.+)$/);if(m){a=m[1].trim();t=m[2].trim()}
+  const cl=x=>x.normalize('NFC').replace(/[\(\[][^)\]]*(official|oficial|video|audio|lyric|letra|hd|4k|remaster|visualizer)[^)\]]*[\)\]]/ig,'').replace(/\s*[|│].*$/,'').replace(/^\d{1,2}(?:[.)]\s*|\s*-\s+)(?=\D)/,'').replace(/\s+/g,' ').trim();
+  let t=cl(title),a=String(author||'').normalize('NFC').replace(/\s*-\s*Topic$/i,'').replace(/VEVO$/,'').trim();const m=t.match(/^(.+?)\s+[-–—]\s+(.+)$/);if(m){a=m[1].trim();t=m[2].trim()}
   if(/^release$/i.test(a))a='';return {t,a};
 }
 function fillIn(title,author){const {t,a}=clean(title,author);$('#ti').value=t;$('#ar').value=a;ready()}
 
 // en las listas los títulos suelen venir como «01 Tema (Nombre del disco)»: el número y el paréntesis que se repiten no son del tema
 function deslistar(L){
+  L=L.map(t=>String(t).normalize('NFC')); // YouTube a veces manda la tilde separada de la letra, y así LRCLIB no encuentra nada
   const N=/^\d{1,2}(?:\s*[.)–-]\s*|\s+)(?=\S)/,G=/\s*[\(\[]([^()\[\]]+)[\)\]]/g,q={},min=Math.max(3,L.length*.5);
   const num=L.filter(t=>N.test(t)).length>=Math.max(3,L.length*.6);
   L.forEach(t=>new Set([...t.matchAll(G)].map(m=>nrm(m[1]))).forEach(k=>q[k]=(q[k]||0)+1));
@@ -171,18 +172,23 @@ async function record(id,onp){
   return {y,sr,dur};
 }
 async function lyrics(t,a){
+  t=t.normalize('NFC');a=a.normalize('NFC');
   const U='https://lrclib.net/api/search?',tries=[U+'track_name='+E(t)+(a?'&artist_name='+E(a):'')];if(a)tries.push(U+'q='+E(t+' '+a));if(/s$/i.test(t))tries.push(U+'track_name='+E(t.slice(0,-1))+(a?'&artist_name='+E(a):''));
   let l=[],fallo=false;for(const u of tries){try{let j=null;for(const w of [0,2000,5000,10000]){if(w)await wait(w);const q=await fetch(u).catch(()=>null);if(q&&q.ok){j=await q.json();break}}
     if(!j){fallo=true;break}l=(Array.isArray(j)?j:[]).filter(y=>(y.syncedLyrics||y.plainLyrics)&&y.duration>30);
     if(a)l=l.filter(y=>nrm(y.artistName).includes(nrm(a))||nrm(a).includes(nrm(y.artistName)));if(l.length)break}catch(e){}}
   const seen={};l=l.filter(y=>{const k=y.syncedLyrics?DET.parseLRC(y.syncedLyrics).slice(0,8).map(z=>z.t.toFixed(1)).join(','):'p'+Math.round(y.duration);if(seen[k])return false;seen[k]=1;return true});l.fallo=fallo;return l;
 }
-function compose(res,lrc,t,a){ // igual que la carga en tanda de la app
+// Con el video se sabe la hora exacta de todo: si la letra es de una grabación que dura lo mismo, sus tiempos valen tal cual.
+// Correrla para que cierre con los compases (lo que hace falta al escuchar por micrófono) la dejaba hasta 4 s fuera de lugar.
+function misma(res,lrc,dur){return lrc.map(y=>{const L=y.syncedLyrics?DET.parseLRC(y.syncedLyrics):[],dd=Math.abs(y.duration-dur);return L.length>=6&&dd<=4&&L[L.length-1].t<=res.musicEnd+3?{y,sc:DET.lrcFit(res,y.syncedLyrics)-.05*dd}:null}).filter(Boolean).sort((p,q)=>q.sc-p.sc).map(p=>p.y)[0]}
+function compose(res,lrc,t,a,dur){ // sin una letra de la misma grabación, igual que la carga en tanda de la app
   const d=res.musicEnd-res.musicStart,list=lrc.map(y=>({...y,fit:y.syncedLyrics?DET.lrcFit(res,y.syncedLyrics):0}));
   list.forEach(y=>{y.ok=y.fit>=.45&&y.duration>=d-8&&y.duration<=d+30;y.sc=y.fit-.008*Math.abs(y.duration-d)});
   list.sort((p,q)=>(q.ok-p.ok)||(p.ok?q.sc-p.sc:Math.abs(p.duration-d)-Math.abs(q.duration-d)));
-  const m={title:t,artist:a},pick=list[0]&&list[0].ok?list[0]:null;let b;
-  if(pick)b=DET.buildSong(res,pick.syncedLyrics,m);
+  const m={title:t,artist:a},mi=misma(res,lrc,dur),pick=mi||(list[0]&&list[0].ok?list[0]:null);let b;
+  if(mi)b=DET.buildSong(res,mi.syncedLyrics,{...m,offset:0});
+  else if(pick)b=DET.buildSong(res,pick.syncedLyrics,m);
   else if(list.length){const src=list.find(y=>y.plainLyrics)||list[0],L=DET.parseLRC(src.syncedLyrics);m.introBars=L.length?Math.round(L[0].t/(240/res.bpm)):4;b=DET.buildLoose(res,src.plainLyrics||src.syncedLyrics,m)}
   else b=DET.buildSong(res,'',m);
   const text=b.text.split('\n').filter(l=>!/^\{\s*(title|artist|tempo|key)\s*:/i.test(l)).join('\n').replace(/^\n+/,'').slice(0,40000);
@@ -199,7 +205,7 @@ async function finish(it,rec,bpm){
     await db.merge(it.k,{yt});old.yt=yt;it.st='video sumado'+(r.q<.75?' · revisalo, coincide a medias':'')}
   else{
     const ly=await lyrics(it.t,it.a);if(it.letra&&ly.fallo)throw new Error('el buscador de letras no contestó: probá en un rato. No cambié nada');
-    const c=compose(res,ly,it.t,it.a),r=fit(c.text,4,yt,c.bpm);if(!r)throw new Error('no pude armar el cifrado');
+    const c=compose(res,ly,it.t,it.a,rec.dur),r=fit(c.text,4,yt,c.bpm);if(!r)throw new Error('no pude armar el cifrado');
     const o={title:it.t.slice(0,120),artist:it.a.slice(0,120),bpm:c.bpm,beats:4,key:c.key,text:c.text,at:Date.now(),yt};
     if(old)o.ant=old.ant||{text:old.text,bpm:old.bpm||0,key:old.key||''};else{o.u=db.uid;if(!it.k)it.k=rid()}
     await db.merge(it.k,{...o,k:it.k});if(old)Object.assign(old,o);else lib.push({...o,k:it.k});
@@ -216,14 +222,16 @@ async function yaMedido(){try{for(const x of await SkoreMedidas.all()){const it=
 async function medBtn(){const n=afina()?await SkoreMedidas.count().catch(()=>0):0;$('#med').hidden=!n;$('#medN').textContent=n}
 // las reglas dejan sumarle video a un tema que no tiene, pero cambiar lo demás solo a su dueño o a un dispositivo habilitado
 const puede=x=>adm||!!db&&x.u===db.uid;
+// temas cuya letra había quedado corrida o repartida a ojo (22/12, antes de usar los tiempos tal cual): se vuelven a armar una vez
+const CORR=new Set(['zt1jv8z0','ndj82tv6','gpogbo7q','8elyqyl4','vnqg2ggu','uvo5wa9l','kfd7twv1','c6857d5d','6uexmujy','dh46aewy']),CORR_AT=1797973878064;
 const sinLetra=x=>{const h=String(x.text||'').match(/^\s*\[[^\]]*\]\s*$/gm)||[];return h.length<2&&/\[Acordes\]/.test(x.text)};
 const rid=()=>Math.random().toString(36).slice(2,10);
 
 /* ---------- pantalla ---------- */
 function ready(){const n=leyendo?0:mode==='new'?(vidOf($('#lk').value)&&$('#ti').value.trim()?1:0):items.filter(x=>x.on&&x.v&&x.t&&x.cls!=='ok').length;$('#go').disabled=busy||!n||!db;return n}
 function paint(){
-  $('#q').innerHTML=items.map((x,i)=>`<li class="${x.cls||''}${x.now?' on':''}">${mode!=='new'&&x.cls!=='ok'&&!busy&&!x.lock&&!x.ya?`<input type="checkbox" data-i="${i}" aria-label="Incluir ${esc(x.t)}"${x.on?' checked':''}>`:''}<span>${(mode==='lista'||mode==='letras')&&!x.lock&&x.cls!=='ok'&&!busy&&!x.ya?`<input class="tt" data-t="${i}" aria-label="Título" value="${esc(x.t)}">`:`<b>${esc(x.t)}</b> `}<small>${mode!=='set'&&mode!=='new'&&x.a&&!$('#arl').value?esc(x.a)+' · ':''}${esc(x.st||(x.lock?'falta habilitar este navegador':x.letra?'le busco la letra y armo las partes':x.rec?'ya se escuchó: se rehace el cifrado en un momento':x.v?x.redo?'se rehace el cifrado y se le suma el video':'listo para escuchar':'falta el link'))}</small></span>${x.cls==='ok'||x.ya?`<a class="lk" href="aprender.html?s=${E(x.k)}#tocar">Aprender</a>`:busy||x.lock||x.letra?'':`<button class="ed" data-link="${i}">${x.v?'Cambiar video':'Poner link'}</button>`}</li>`).join('');
-  const n=ready();$('#go').textContent=mode==='new'?'Cargar todo':mode==='letras'?n===1?'Ponerle la letra':`Ponerles la letra a los ${n}`:mode==='lista'?n===1?'Cargar 1 tema':`Cargar ${n} temas`:n===1?(items.some(x=>x.on&&x.rec)?'Rehacer el cifrado':'Ponerle el video'):`Empezar (${n} temas)`;
+  $('#q').innerHTML=items.map((x,i)=>`<li class="${x.cls||''}${x.now?' on':''}">${mode!=='new'&&x.cls!=='ok'&&!busy&&!x.lock&&!x.ya?`<input type="checkbox" data-i="${i}" aria-label="Incluir ${esc(x.t)}"${x.on?' checked':''}>`:''}<span>${(mode==='lista'||mode==='letras')&&!x.lock&&x.cls!=='ok'&&!busy&&!x.ya?`<input class="tt" data-t="${i}" aria-label="Título" value="${esc(x.t)}">`:`<b>${esc(x.t)}</b> `}<small>${mode!=='set'&&mode!=='new'&&x.a&&!$('#arl').value?esc(x.a)+' · ':''}${esc(x.st||(x.lock?'falta habilitar este navegador':x.corr?'la letra quedó corrida: la acomodo':x.letra?'le busco la letra y armo las partes':x.rec?'ya se escuchó: se rehace el cifrado en un momento':x.v?x.redo?'se rehace el cifrado y se le suma el video':'listo para escuchar':'falta el link'))}</small></span>${x.cls==='ok'||x.ya?`<a class="lk" href="aprender.html?s=${E(x.k)}#tocar">Aprender</a>`:busy||x.lock||x.letra?'':`<button class="ed" data-link="${i}">${x.v?'Cambiar video':'Poner link'}</button>`}</li>`).join('');
+  const n=ready();$('#go').textContent=mode==='new'?'Cargar todo':mode==='letras'?n===1?'Acomodar la letra':`Acomodar la letra de los ${n}`:mode==='lista'?n===1?'Cargar 1 tema':`Cargar ${n} temas`:n===1?(items.some(x=>x.on&&x.rec)?'Rehacer el cifrado':'Ponerle el video'):`Empezar (${n} temas)`;
 }
 async function run(){
   if(busy)return;say();$('#res').innerHTML='';
@@ -270,19 +278,19 @@ addEventListener('beforeunload',e=>{if(busy)e.preventDefault()});
   if(!(navigator.mediaDevices&&navigator.mediaDevices.getDisplayMedia))say('Para cargar temas con el video usá la compu, con Chrome o Edge.');
   if(mode==='new'){$('#form').hidden=false;$('#intro').textContent='Pegá el link y Musikero arma todo de una vez: los acordes, la letra y el video sincronizado.';
     $('#ti').value=q.get('t')||'';$('#ar').value=q.get('a')||'';if(q.get('v')){$('#lk').value=q.get('v');$('#lk').oninput()}}
-  else if(mode==='letras'){$('#perm').hidden=true;$('#h1').textContent='Ponerles la letra';$('#intro').textContent='Estos temas quedaron solo con los acordes. Musikero les busca la letra y arma las partes con lo que ya escuchó: no hace falta que suenen de nuevo. Revisá los títulos antes de empezar, porque con eso se busca.'}
+  else if(mode==='letras'){$('#perm').hidden=true;$('#h1').textContent='Acomodar la letra';$('#intro').textContent='A estos temas les falta la letra o les quedó corrida. Musikero la busca y arma las partes con lo que ya escuchó: no hace falta que suenen de nuevo. Revisá los títulos antes de empezar, porque con eso se busca.'}
   else if(mode==='lista'){$('#formL').hidden=false;$('#go').hidden=true;$('#perm').hidden=true;$('#h1').textContent='Cargar un disco o una lista';$('#intro').textContent='Pegá el link de la lista de YouTube y salen todos los temas. Después suenan uno atrás del otro, enteros, y cada uno se guarda apenas termina: podés cortar y seguir otro día con el mismo link.';
     const l=q.get('lista');if(l)$('#lks').value='https://www.youtube.com/playlist?list='+l}
   else{$('#h1').textContent=k?'Ponerle el video':'Ponerles video a los temas cargados';$('#intro').textContent=k?'':'Suenan uno atrás del otro, enteros. Dejá la compu prendida: cada tema se guarda apenas termina, así que podés cortar y seguir después.'}
   try{db=await openDb();lib=await db.all();adm=await db.admin().catch(()=>false)}catch(e){console.error(e);say('No pude traer la biblioteca. Revisá la conexión y recargá la página.');return}
   if(mode==='set'){items=lib.filter(x=>k?x.k===k:!ytOk(x)).map(x=>({k:x.k,t:x.title,a:x.artist||'',v:VID[x.k]||'',on:!!VID[x.k],redo:REDO.has(x.k)&&!ytOk(x)})).map(x=>{const o=lib.find(y=>y.k===x.k);return (x.redo||o.yt)&&!puede(o)?{...x,on:false,lock:true}:x});
     const fuera=items.filter(x=>x.lock).map(x=>'«'+esc(x.t)+'»').join(' y ');if(fuera)say('Este navegador no está habilitado para corregir temas, así que por ahora queda sin pasar '+fuera+'. Abrí una vez acá el link «Habilitar este dispositivo» que te pasó Claude y recargá esta página. '+(items.some(x=>!x.lock)?'Los demás los podés pasar igual.':''));$('#q').hidden=false;if(!items.length)say('Ya están todos con su video.')}
-  if(mode==='letras'){const L=lib.filter(x=>sinLetra(x)&&ytOk(x)&&puede(x)).sort((a,b)=>(a.at||0)-(b.at||0)),tl=deslistar(L.map(x=>x.title));
-    items=L.map((x,i)=>({k:x.k,t:tl[i],a:x.artist||'',v:x.yt.v,on:true,redo:true,letra:true}));await yaMedido();
-    items.forEach(x=>{if(!x.rec&&!x.lock){x.lock=true;x.on=false;x.st='en este navegador no está lo que se escuchó'}});$('#q').hidden=false;if(!items.length)say('No hay ningún tema tuyo sin letra.')}
+  if(mode==='letras'){const L=lib.filter(x=>(sinLetra(x)||CORR.has(x.k)&&x.at<CORR_AT)&&ytOk(x)&&puede(x)).sort((a,b)=>(a.at||0)-(b.at||0)),tl=deslistar(L.map(x=>x.title));
+    items=L.map((x,i)=>({k:x.k,t:tl[i],a:x.artist||'',v:x.yt.v,on:true,redo:true,letra:true,corr:!sinLetra(x)}));await yaMedido();
+    items.forEach(x=>{if(!x.rec&&!x.lock){x.lock=true;x.on=false;x.st='en este navegador no está lo que se escuchó'}});$('#q').hidden=false;if(!items.length)say('No hay ningún tema tuyo sin letra ni con la letra corrida.')}
   if(mode==='lista'&&$('#lks').value)await traer();
   if(mode==='set'){await yaMedido();if(items.some(x=>x.on)&&items.every(x=>x.rec||!x.on)){$('#perm').hidden=true;$('#intro').textContent='No hace falta volver a escucharlo: alcanza con tocar el botón.'}}
   paint();medBtn();
 })();
-if(/[?&]sktest/.test(location.search))window.__ck={deslistar,sinLetra,clean,traer,ubicar,finish,puede,get db(){return db},get adm(){return adm},get items(){return items},get last(){return last},CP};
+if(/[?&]sktest/.test(location.search))window.__ck={compose,deslistar,sinLetra,clean,traer,ubicar,finish,puede,get db(){return db},get adm(){return adm},get items(){return items},get last(){return last},CP};
 }
