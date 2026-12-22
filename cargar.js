@@ -129,7 +129,7 @@ async function finish(it,rec,bpm){
   const res=DET.decide(M,bpm?{bpm}:{});if(it.k||!res)await medir(it,M);if(!res||!res.grid)throw new Error('no encontré el pulso del tema');
   const g=res.grid,yt={v:it.v,s:[],c:[]};g.s.forEach((s,i)=>{if(s>=-1&&s<=rec.dur+1){yt.s.push(Math.round(s*1000)/1000);yt.c.push(g.c[i])}});
   const old=it.k&&lib.find(x=>x.k===it.k);it.bpm=res.bpm;
-  if(old&&!it.redo){ // ya tiene cifrado: no se toca, solo se le suma el video
+  if(old&&!it.redo&&!it.nuevo){ // ya tiene cifrado: no se toca, solo se le suma el video
     const r=fit(old.text,old.beats,yt);if(!r||r.q<.55)throw new Error('el cifrado guardado no coincide con este video (¿es otra versión?). No cambié nada');
     await db.merge(it.k,{yt});old.yt=yt;it.st='video sumado'+(r.q<.75?' · revisalo, coincide a medias':'')}
   else{
@@ -137,13 +137,13 @@ async function finish(it,rec,bpm){
     const o={title:it.t.slice(0,120),artist:it.a.slice(0,120),bpm:c.bpm,beats:4,key:c.key,text:c.text,at:Date.now(),yt};
     if(old)o.ant=old.ant||{text:old.text,bpm:old.bpm||0,key:old.key||''};else{o.u=db.uid;if(!it.k)it.k=rid()}
     await db.merge(it.k,{...o,k:it.k});if(old)Object.assign(old,o);else lib.push({...o,k:it.k});
-    if(!old)await medir(it,M);
+    await medir(it,M,{txt:o.text,...(bpm?{bpm}:{})}); // txt: con qué cifrado quedó, para no pisar después una corrección a mano
     it.nuevo=true;it.st=`${old&&it.hecho==null?'rehecho':'guardado'} · ${c.bpm} bpm · ${c.key} · ${c.mode}`;it.hecho=1}
   it.cls='ok';
 }
 // en los navegadores de Pedro quedan las mediciones de cada tema (sin audio), aunque la carga haya fallado: sirven para mejorar el detector
 const afina=()=>adm||!!store.get('afinar',0);
-async function medir(it,M){if(afina())try{await SkoreMedidas.put(it.k||'v-'+it.v,M,{t:it.t,a:it.a,v:it.v});medBtn()}catch(e){console.error(e)}}
+async function medir(it,M,mas){if(afina())try{await SkoreMedidas.put(it.k||'v-'+it.v,M,{t:it.t,a:it.a,v:it.v,...mas});medBtn()}catch(e){console.error(e)}}
 async function medBtn(){const n=afina()?await SkoreMedidas.count().catch(()=>0):0;$('#med').hidden=!n;$('#medN').textContent=n}
 // las reglas dejan sumarle video a un tema que no tiene, pero cambiar lo demás solo a su dueño o a un dispositivo habilitado
 const puede=x=>adm||!!db&&x.u===db.uid;
