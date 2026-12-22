@@ -24,7 +24,7 @@ header b{display:block;font:700 20px/1.1 "Barlow Condensed",sans-serif;white-spa
 header small{color:var(--mute);font-size:13px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .wrap{max-width:1080px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr)}
 .stage{position:sticky;top:0;z-index:4;background:var(--bg)}
-.vid{position:relative;background:#000;height:clamp(202px,min(56.25vw,100dvh - 420px),520px);width:100%}
+.vid{position:relative;background:#000;height:202px;width:min(100%,359px);margin:0 auto}
 .tlb{padding:8px 14px 0}
 .vid iframe,.vid>div{position:absolute;inset:0;width:100%;height:100%;border:0}
 .body{padding:10px 14px}
@@ -65,9 +65,6 @@ body.i-voz .voz{display:block;margin-top:10px}
 .sp button{border:0;border-radius:0;padding:0 9px;font-size:15px;background:none}
 .sp button[aria-pressed=true]{background:var(--ch);color:var(--bg);font-weight:700}
 #loop[aria-pressed=true]{background:var(--live);border-color:var(--live);color:#0b2545;font-weight:700}
-@media(min-width:800px){.wrap{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:10px 18px;padding:0 14px;align-items:start}
-.stage{display:contents}.vid{grid-row:1;grid-column:1;border-radius:14px;overflow:hidden;height:clamp(202px,min(29vw,100dvh - 300px),320px)}.tlb{grid-column:1/-1;grid-row:2;padding:0}.body{padding:0;grid-row:1;grid-column:2}.opt2{grid-column:1/-1;grid-row:3;padding:0}.parts{flex-wrap:wrap;overflow:visible;padding-bottom:4px}.parts button{min-height:34px;padding:0 10px;font-size:14px}}
-@media(max-width:799px) and (max-height:640px){.stage{position:static}}
 @media(max-width:380px){.sp button{padding:0 7px}.bar button{font-size:14px}}
 header select{flex:none;max-width:34vw;padding:0 8px 0 12px;border-radius:999px;background:var(--cel);color:#0b2545;font-weight:700;border:0}
 header select option{background:var(--panel);color:var(--ink)}
@@ -97,11 +94,22 @@ body.i-guitarra .cd .dg svg,body.i-ukelele .cd .dg svg{height:142px}
 .pop b{font:700 36px/1 "Barlow Condensed",sans-serif;color:var(--ch)}.pop svg{display:block;max-width:100%}
 .pop>button{position:absolute;right:6px;top:6px;width:44px;padding:0;border:0;background:none;font-size:22px}
 @media(max-width:760px){.sheet{columns:1}}
+@media(min-width:560px){.wrap{grid-template-columns:clamp(240px,42vw,359px) minmax(0,1fr);gap:8px 14px;padding:0 14px;align-items:start}
+.stage{display:contents}.vid{grid-row:1;grid-column:1;border-radius:14px;overflow:hidden;width:100%}.tlb{grid-column:1/-1;grid-row:2;padding:0}
+.body{padding:0;grid-row:1;grid-column:2}.opt2{grid-column:1/-1;grid-row:3;padding:0}
+.parts{padding:0 0 4px;scrollbar-width:none}.parts button{min-height:36px;padding:0 12px}
+.now{margin-top:4px}.now>div{height:134px;padding:6px 12px;display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto 1fr;gap:0 14px}.now small{grid-column:1/-1}.now .dg small{white-space:normal}
+.now b{font-size:52px}.now>div+div b{font-size:38px}.now .dg svg,.now>div+div .dg svg{height:auto;max-height:92px}
+body[class*=sax] .now b,body.i-trompeta .now b,body.i-trombon .now b{font-size:36px}.now .tri{font-size:12.5px;white-space:nowrap}.now>div{column-gap:10px}
+body.i-voz .voz{margin-top:4px;height:134px;overflow:hidden}.voz p{margin:0 0 4px;font-size:18px}.voz p.on{font-size:23px}}
+@media(min-width:560px) and (max-height:600px){.topw{display:flex;align-items:center;max-width:1080px;margin:0 auto;padding:4px 14px}.topw header{order:2;padding:0;margin:0 0 0 10px;flex:none;max-width:none}.topw header a,.topw header div{display:none}.topw header select{max-width:none}
+.topw .tabs{flex:1;padding:0;margin:0}.tabs>div{padding:2px}.tabs button{min-height:40px}.lane{height:62px}.blk{top:6px;height:48px}.lyr{margin:2px 0 0;font-size:17px}.bar{padding:5px 12px}.wrap{gap:6px 14px}}
+@media(max-width:559px) and (max-height:640px){.stage{position:static}}
 </style>
 </head>
 <body class="i-guitarra">
-<header><a href="./" aria-label="Volver a Skore">Skore</a><div><b id="ttl">Cargando…</b><small id="sub"></small></div><select id="inst" aria-label="Instrumento"></select></header>
-<nav class="tabs"><div role="tablist"><button role="tab" data-tab="acordes" aria-selected="true">Acordes</button><button role="tab" data-tab="letra" aria-selected="false">Letra y acordes</button><button role="tab" data-tab="tocar" aria-selected="false">Tocar</button></div></nav>
+<div class="topw"><header><a href="./" aria-label="Volver a Skore">Skore</a><div><b id="ttl">Cargando…</b><small id="sub"></small></div><select id="inst" aria-label="Instrumento"></select></header>
+<nav class="tabs"><div role="tablist"><button role="tab" data-tab="acordes" aria-selected="true">Acordes</button><button role="tab" data-tab="letra" aria-selected="false">Letra y acordes</button><button role="tab" data-tab="tocar" aria-selected="false">Tocar</button></div></nav></div>
 <div style="max-width:1080px;margin:0 auto;padding:0 14px"><p class="msg" id="msg" role="status" hidden></p></div>
 <section class="pane" id="p-acordes"><div id="chs"></div></section>
 <section class="pane" id="p-letra" hidden><div class="sheet" id="sheet"></div></section>
