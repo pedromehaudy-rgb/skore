@@ -40,6 +40,14 @@ function clean(title,author){
 }
 function fillIn(title,author){const {t,a}=clean(title,author);$('#ti').value=t;$('#ar').value=a;ready()}
 
+// en las listas los títulos suelen venir como «01 Tema (Nombre del disco)»: el número y el paréntesis que se repiten no son del tema
+function deslistar(L){
+  const N=/^\d{1,2}(?:\s*[.)–-]\s*|\s+)(?=\S)/,G=/\s*[\(\[]([^()\[\]]+)[\)\]]/g,q={},min=Math.max(3,L.length*.5);
+  const num=L.filter(t=>N.test(t)).length>=Math.max(3,L.length*.6);
+  L.forEach(t=>new Set([...t.matchAll(G)].map(m=>nrm(m[1]))).forEach(k=>q[k]=(q[k]||0)+1));
+  return L.map(t=>{const o=(num?t.replace(N,''):t).replace(G,(m,k)=>q[nrm(k)]>=min?'':m).replace(/\s+[-–]\s*(?=[-–]|$)/g,' ').replace(/\s+/g,' ').trim();return o||t});
+}
+
 /* ---------- un disco o una lista: un solo link y sale la tanda armada ---------- */
 // el reproductor de YouTube dice qué videos tiene la lista. Va en un reproductor propio que después se saca: reusarlo puede devolver la lista anterior
 async function videosDe(list){
@@ -62,8 +70,9 @@ async function traer(){
   leyendo=true;$('#trae').disabled=true;$('#trae').textContent='Buscando los temas…';
   try{
     const ids=vs.length>1||!L?vs:await videosDe(L);
-    items=await Promise.all(ids.map(async v=>{try{const j=await datos(v);return {v,...clean(j.title,j.author_name),on:true}}
+    items=await Promise.all(ids.map(async v=>{try{const j=await datos(v);return {v,j,on:true}}
       catch(e){return {v:'',t:'Video '+v,a:'',on:false,cls:'bad',st:e===401||e===403?'el dueño no deja usarlo fuera de YouTube: poné otro link':'no pude abrir ese video: poné otro link'}}}));
+    const con=items.filter(x=>x.j),tl=deslistar(con.map(x=>x.j.title));con.forEach((x,i)=>{Object.assign(x,clean(tl[i],x.j.author_name));delete x.j});
     const n={};items.forEach(x=>{if(x.a)n[x.a]=(n[x.a]||0)+1});const top=Object.entries(n).sort((p,q)=>q[1]-p[1])[0];$('#arl').value=top&&top[1]>items.length*.6?top[0]:'';
     items.forEach(ubicar);$('#arw').hidden=false;$('#q').hidden=false;$('#res').innerHTML='';
     if(L&&vs.length<2)history.replaceState(null,'','?lista='+E(L));
@@ -163,9 +172,10 @@ async function record(id,onp){
 }
 async function lyrics(t,a){
   const U='https://lrclib.net/api/search?',tries=[U+'track_name='+E(t)+(a?'&artist_name='+E(a):'')];if(a)tries.push(U+'q='+E(t+' '+a));if(/s$/i.test(t))tries.push(U+'track_name='+E(t.slice(0,-1))+(a?'&artist_name='+E(a):''));
-  let l=[];for(const u of tries){try{const j=await (await fetch(u)).json();l=(Array.isArray(j)?j:[]).filter(y=>(y.syncedLyrics||y.plainLyrics)&&y.duration>30);
+  let l=[],fallo=false;for(const u of tries){try{let j=null;for(const w of [0,2000,5000,10000]){if(w)await wait(w);const q=await fetch(u).catch(()=>null);if(q&&q.ok){j=await q.json();break}}
+    if(!j){fallo=true;break}l=(Array.isArray(j)?j:[]).filter(y=>(y.syncedLyrics||y.plainLyrics)&&y.duration>30);
     if(a)l=l.filter(y=>nrm(y.artistName).includes(nrm(a))||nrm(a).includes(nrm(y.artistName)));if(l.length)break}catch(e){}}
-  const seen={};return l.filter(y=>{const k=y.syncedLyrics?DET.parseLRC(y.syncedLyrics).slice(0,8).map(z=>z.t.toFixed(1)).join(','):'p'+Math.round(y.duration);if(seen[k])return false;seen[k]=1;return true});
+  const seen={};l=l.filter(y=>{const k=y.syncedLyrics?DET.parseLRC(y.syncedLyrics).slice(0,8).map(z=>z.t.toFixed(1)).join(','):'p'+Math.round(y.duration);if(seen[k])return false;seen[k]=1;return true});l.fallo=fallo;return l;
 }
 function compose(res,lrc,t,a){ // igual que la carga en tanda de la app
   const d=res.musicEnd-res.musicStart,list=lrc.map(y=>({...y,fit:y.syncedLyrics?DET.lrcFit(res,y.syncedLyrics):0}));
@@ -176,7 +186,7 @@ function compose(res,lrc,t,a){ // igual que la carga en tanda de la app
   else if(list.length){const src=list.find(y=>y.plainLyrics)||list[0],L=DET.parseLRC(src.syncedLyrics);m.introBars=L.length?Math.round(L[0].t/(240/res.bpm)):4;b=DET.buildLoose(res,src.plainLyrics||src.syncedLyrics,m)}
   else b=DET.buildSong(res,'',m);
   const text=b.text.split('\n').filter(l=>!/^\{\s*(title|artist|tempo|key)\s*:/i.test(l)).join('\n').replace(/^\n+/,'').slice(0,40000);
-  return {text,bpm:clamp(Math.round(res.bpm),30,260),key:String(res.key||'').slice(0,8),mode:pick?'letra sincronizada':list.length?'letra repartida por partes: revisala':'sin letra (no la encontré)'};
+  return {text,bpm:clamp(Math.round(res.bpm),30,260),key:String(res.key||'').slice(0,8),mode:pick?'letra sincronizada':list.length?'letra repartida por partes: revisala':lrc.fallo?'sin letra (el buscador de letras no contestó)':'sin letra (no la encontré)'};
 }
 const fit=(text,beats,yt,bpm)=>{const o=evsOf(parse(text),beats||4);return o.ev.length?SkoreSync.align(o.ev,o.total,yt,bpm):null};
 async function finish(it,rec,bpm){
@@ -188,7 +198,8 @@ async function finish(it,rec,bpm){
     const r=fit(old.text,old.beats,yt,+old.bpm);if(!r||r.q<.55)throw new Error('el cifrado guardado no coincide con este video (¿es otra versión?). No cambié nada');
     await db.merge(it.k,{yt});old.yt=yt;it.st='video sumado'+(r.q<.75?' · revisalo, coincide a medias':'')}
   else{
-    const c=compose(res,await lyrics(it.t,it.a),it.t,it.a),r=fit(c.text,4,yt,c.bpm);if(!r)throw new Error('no pude armar el cifrado');
+    const ly=await lyrics(it.t,it.a);if(it.letra&&ly.fallo)throw new Error('el buscador de letras no contestó: probá en un rato. No cambié nada');
+    const c=compose(res,ly,it.t,it.a),r=fit(c.text,4,yt,c.bpm);if(!r)throw new Error('no pude armar el cifrado');
     const o={title:it.t.slice(0,120),artist:it.a.slice(0,120),bpm:c.bpm,beats:4,key:c.key,text:c.text,at:Date.now(),yt};
     if(old)o.ant=old.ant||{text:old.text,bpm:old.bpm||0,key:old.key||''};else{o.u=db.uid;if(!it.k)it.k=rid()}
     await db.merge(it.k,{...o,k:it.k});if(old)Object.assign(old,o);else lib.push({...o,k:it.k});
@@ -201,17 +212,18 @@ const afina=()=>adm||!!store.get('afinar',0);
 async function medir(it,M,mas){if(afina())try{await SkoreMedidas.put(it.k||'v-'+it.v,M,{t:it.t,a:it.a,v:it.v,...mas});medBtn()}catch(e){console.error(e)}}
 // si este navegador ya escuchó bien ese video, el cifrado se rehace con las mediciones guardadas, sin volver a pasarlo
 const BUENA=Date.UTC(2026,11,22,15,10); // desde acá la escucha no pierde audio
-async function yaMedido(){try{for(const x of await SkoreMedidas.all()){const it=items.find(i=>i.redo&&i.k===x.k&&i.v===x.v&&x.at>BUENA);if(it){const M=DET.unpack(x);it.rec={M,dur:M.n/M.sr}}}}catch(e){console.error(e)}}
+async function yaMedido(){try{for(const x of await SkoreMedidas.all()){const it=items.find(i=>i.redo&&i.k===x.k&&i.v===x.v&&x.at>BUENA);if(it&&it.letra&&x.txt&&x.txt!==lib.find(y=>y.k===x.k).text){it.lock=true;it.on=false;it.st='lo corregiste a mano: no lo toco'}else if(it){it.fijo=x.bpm;const M=DET.unpack(x);it.rec={M,dur:M.n/M.sr}}}}catch(e){console.error(e)}}
 async function medBtn(){const n=afina()?await SkoreMedidas.count().catch(()=>0):0;$('#med').hidden=!n;$('#medN').textContent=n}
 // las reglas dejan sumarle video a un tema que no tiene, pero cambiar lo demás solo a su dueño o a un dispositivo habilitado
 const puede=x=>adm||!!db&&x.u===db.uid;
+const sinLetra=x=>{const h=String(x.text||'').match(/^\s*\[[^\]]*\]\s*$/gm)||[];return h.length<2&&/\[Acordes\]/.test(x.text)};
 const rid=()=>Math.random().toString(36).slice(2,10);
 
 /* ---------- pantalla ---------- */
 function ready(){const n=leyendo?0:mode==='new'?(vidOf($('#lk').value)&&$('#ti').value.trim()?1:0):items.filter(x=>x.on&&x.v&&x.t&&x.cls!=='ok').length;$('#go').disabled=busy||!n||!db;return n}
 function paint(){
-  $('#q').innerHTML=items.map((x,i)=>`<li class="${x.cls||''}${x.now?' on':''}">${mode!=='new'&&x.cls!=='ok'&&!busy&&!x.lock&&!x.ya?`<input type="checkbox" data-i="${i}" aria-label="Incluir ${esc(x.t)}"${x.on?' checked':''}>`:''}<span>${mode==='lista'&&x.cls!=='ok'&&!busy&&!x.ya?`<input class="tt" data-t="${i}" aria-label="Título" value="${esc(x.t)}">`:`<b>${esc(x.t)}</b> `}<small>${mode==='lista'&&x.a&&!$('#arl').value?esc(x.a)+' · ':''}${esc(x.st||(x.lock?'falta habilitar este navegador':x.rec?'ya se escuchó: se rehace el cifrado en un momento':x.v?x.redo?'se rehace el cifrado y se le suma el video':'listo para escuchar':'falta el link'))}</small></span>${x.cls==='ok'||x.ya?`<a class="lk" href="aprender.html?s=${E(x.k)}#tocar">Aprender</a>`:busy||x.lock?'':`<button class="ed" data-link="${i}">${x.v?'Cambiar video':'Poner link'}</button>`}</li>`).join('');
-  const n=ready();$('#go').textContent=mode==='new'?'Cargar todo':mode==='lista'?n===1?'Cargar 1 tema':`Cargar ${n} temas`:n===1?(items.some(x=>x.on&&x.rec)?'Rehacer el cifrado':'Ponerle el video'):`Empezar (${n} temas)`;
+  $('#q').innerHTML=items.map((x,i)=>`<li class="${x.cls||''}${x.now?' on':''}">${mode!=='new'&&x.cls!=='ok'&&!busy&&!x.lock&&!x.ya?`<input type="checkbox" data-i="${i}" aria-label="Incluir ${esc(x.t)}"${x.on?' checked':''}>`:''}<span>${(mode==='lista'||mode==='letras')&&!x.lock&&x.cls!=='ok'&&!busy&&!x.ya?`<input class="tt" data-t="${i}" aria-label="Título" value="${esc(x.t)}">`:`<b>${esc(x.t)}</b> `}<small>${mode!=='set'&&mode!=='new'&&x.a&&!$('#arl').value?esc(x.a)+' · ':''}${esc(x.st||(x.lock?'falta habilitar este navegador':x.letra?'le busco la letra y armo las partes':x.rec?'ya se escuchó: se rehace el cifrado en un momento':x.v?x.redo?'se rehace el cifrado y se le suma el video':'listo para escuchar':'falta el link'))}</small></span>${x.cls==='ok'||x.ya?`<a class="lk" href="aprender.html?s=${E(x.k)}#tocar">Aprender</a>`:busy||x.lock||x.letra?'':`<button class="ed" data-link="${i}">${x.v?'Cambiar video':'Poner link'}</button>`}</li>`).join('');
+  const n=ready();$('#go').textContent=mode==='new'?'Cargar todo':mode==='letras'?n===1?'Ponerle la letra':`Ponerles la letra a los ${n}`:mode==='lista'?n===1?'Cargar 1 tema':`Cargar ${n} temas`:n===1?(items.some(x=>x.on&&x.rec)?'Rehacer el cifrado':'Ponerle el video'):`Empezar (${n} temas)`;
 }
 async function run(){
   if(busy)return;say();$('#res').innerHTML='';
@@ -224,18 +236,18 @@ async function run(){
   try{
     const L=items.filter(x=>x.on&&x.v&&x.t&&x.cls!=='ok');
     if(L.some(x=>!x.rec))await listen();$('#live').hidden=false;$('#q').hidden=false;
-    for(let i=0;i<L.length;i++){const it=L[i];it.now=true;it.cls='';it.st=it.rec?'sacando los acordes…':'escuchando…';paint();$('#wh').textContent=it.rec?'Rehaciendo «'+it.t+'» con lo que ya se escuchó.':(L.length>1?`Tema ${i+1} de ${L.length} · `:'')+'Escuchando «'+it.t+'». Podés usar otras pestañas, pero no cierres esta ni la silencies.';
+    for(let i=0;i<L.length;i++){const it=L[i];it.now=true;it.cls='';it.st=it.rec?'sacando los acordes…':'escuchando…';paint();$('#wh').textContent=it.letra?'Buscando la letra de «'+it.t+'».':it.rec?'Rehaciendo «'+it.t+'» con lo que ya se escuchó.':(L.length>1?`Tema ${i+1} de ${L.length} · `:'')+'Escuchando «'+it.t+'». Podés usar otras pestañas, pero no cierres esta ni la silencies.';
       try{
         const rec=it.rec||await record(it.v,(v,d,c)=>{$('#now').textContent=c||'—';$('#tm').textContent=fmt(v)+' / '+fmt(d);$('#pg').style.width=(d?v/d*100:0)+'%'});
-        it.st='sacando los acordes…';$('#now').textContent='…';paint();await finish(it,rec);if(L.length===1)last={it,rec};
+        it.st='sacando los acordes…';$('#now').textContent='…';paint();await finish(it,rec,it.fijo);if(L.length===1)last={it,rec};
       }catch(e){if(e.stop)throw e;it.cls='bad';it.st=e.code==='permission-denied'?'la biblioteca no dejó guardarlo: este tema lo cargó otra persona':e.message}
       it.now=false;paint()}
   }catch(e){err=e.message;items.forEach(x=>{if(x.now){x.now=false;x.st=''}})}
   hush();try{P&&P.pauseVideo()}catch(e){}
-  busy=false;$('#stop').hidden=true;$('#go').hidden=false;$('#live').hidden=true;$('#perm').hidden=false;if(err)say(err);
+  busy=false;$('#stop').hidden=true;$('#go').hidden=false;$('#live').hidden=true;$('#perm').hidden=mode==='letras';if(err)say(err);
   const ok=items.filter(x=>x.cls==='ok');
   if(mode==='new'){if(ok.length)done();else{$('#form').hidden=false;$('#q').hidden=!items.length||!!err}}
-  if(mode==='lista'){$('#formL').hidden=false;const m=ok.length,f=items.filter(x=>x.cls==='bad').length;if(m)$('#res').innerHTML=`<h2>${m===1?'Entró 1 tema':`Entraron ${m} temas`}${f?`, ${f===1?'falló 1':`fallaron ${f}`}`:''}</h2><p class="sub">Ya están en la biblioteca con acordes, letra y video.</p>`}
+  if(mode==='lista'){$('#formL').hidden=false;const m=ok.length,f=items.filter(x=>x.cls==='bad').length;if(m)$('#res').innerHTML=`<h2>${m===1?'Entró 1 tema':`Entraron ${m} temas`}${f?`, ${f===1?'falló 1':`fallaron ${f}`}`:''}</h2><p class="sub">Ya están en la biblioteca con acordes, letra y video.</p>`;const sl=ok.filter(x=>sinLetra(lib.find(y=>y.k===x.k)||{})).length;if(sl&&afina())$('#res').innerHTML+=`<p class="sub">${sl===1?'Uno quedó':sl+' quedaron'} sin letra. <a class="lk" href="cargar.html?letras">Buscarla de nuevo</a></p>`}
   paint();if(mode!=='new'&&!items.some(x=>x.cls!=='ok'&&!x.ya)){$('#go').hidden=true;$('#perm').hidden=true}
 }
 function done(){
@@ -245,7 +257,7 @@ function done(){
 $('#go').onclick=run;$('#stop').onclick=()=>{cancel=true};$('#form').onsubmit=e=>e.preventDefault();
 $('#res').onclick=async e=>{const m=+(e.target.dataset||{}).bpm;if(!m||!last)return;e.target.disabled=true;e.target.textContent='Calculando…';try{await finish(last.it,last.rec,last.it.bpm*m);done();paint()}catch(x){say(esc(x.message))}};
 $('#q').oninput=e=>{const i=(e.target.dataset||{}).t;if(i!=null){items[+i].t=e.target.value.trim();ready()}};
-$('#q').onchange=e=>{const i=(e.target.dataset||{}).t;if(i!=null){ubicar(items[+i]);setTimeout(paint,150)}}; // con demora, para no comerse el clic en el botón de al lado
+$('#q').onchange=e=>{const i=(e.target.dataset||{}).t;if(i!=null){if(mode==='lista')ubicar(items[+i]);setTimeout(paint,150)}}; // con demora, para no comerse el clic en el botón de al lado
 $('#trae').onclick=traer;$('#formL').onsubmit=e=>e.preventDefault();$('#arl').onchange=e=>{const a=e.target.value.trim();if(a)items.forEach(x=>{if(x.cls!=='ok'){x.a=a;ubicar(x)}});setTimeout(paint,150)};
 $('#q').onclick=e=>{const b=e.target.dataset||{};if(b.i!=null){items[+b.i].on=e.target.checked;paint()}else if(b.link!=null){const it=items[+b.link],li=e.target.closest('li');
   li.innerHTML=`<span><b>${esc(it.t)}</b><input aria-label="Link de YouTube de ${esc(it.t)}" placeholder="Pegá el link de YouTube"></span><button class="ed" type="button">Listo</button>`;const inp=li.querySelector('input');inp.focus();
@@ -254,19 +266,23 @@ let lt=0;$('#lk').oninput=()=>{clearTimeout(lt);say();ready();lt=setTimeout(()=>
 $('#ti').oninput=ready;$('#med').onclick=()=>SkoreMedidas.download();
 addEventListener('beforeunload',e=>{if(busy)e.preventDefault()});
 (async()=>{
-  const q=new URLSearchParams(location.search),k=q.get('k');mode=k||q.has('completar')?'set':q.has('lista')?'lista':'new';
+  const q=new URLSearchParams(location.search),k=q.get('k');mode=k||q.has('completar')?'set':q.has('lista')?'lista':q.has('letras')?'letras':'new';
   if(!(navigator.mediaDevices&&navigator.mediaDevices.getDisplayMedia))say('Para cargar temas con el video usá la compu, con Chrome o Edge.');
   if(mode==='new'){$('#form').hidden=false;$('#intro').textContent='Pegá el link y Musikero arma todo de una vez: los acordes, la letra y el video sincronizado.';
     $('#ti').value=q.get('t')||'';$('#ar').value=q.get('a')||'';if(q.get('v')){$('#lk').value=q.get('v');$('#lk').oninput()}}
+  else if(mode==='letras'){$('#perm').hidden=true;$('#h1').textContent='Ponerles la letra';$('#intro').textContent='Estos temas quedaron solo con los acordes. Musikero les busca la letra y arma las partes con lo que ya escuchó: no hace falta que suenen de nuevo. Revisá los títulos antes de empezar, porque con eso se busca.'}
   else if(mode==='lista'){$('#formL').hidden=false;$('#go').hidden=true;$('#perm').hidden=true;$('#h1').textContent='Cargar un disco o una lista';$('#intro').textContent='Pegá el link de la lista de YouTube y salen todos los temas. Después suenan uno atrás del otro, enteros, y cada uno se guarda apenas termina: podés cortar y seguir otro día con el mismo link.';
     const l=q.get('lista');if(l)$('#lks').value='https://www.youtube.com/playlist?list='+l}
   else{$('#h1').textContent=k?'Ponerle el video':'Ponerles video a los temas cargados';$('#intro').textContent=k?'':'Suenan uno atrás del otro, enteros. Dejá la compu prendida: cada tema se guarda apenas termina, así que podés cortar y seguir después.'}
   try{db=await openDb();lib=await db.all();adm=await db.admin().catch(()=>false)}catch(e){console.error(e);say('No pude traer la biblioteca. Revisá la conexión y recargá la página.');return}
   if(mode==='set'){items=lib.filter(x=>k?x.k===k:!ytOk(x)).map(x=>({k:x.k,t:x.title,a:x.artist||'',v:VID[x.k]||'',on:!!VID[x.k],redo:REDO.has(x.k)&&!ytOk(x)})).map(x=>{const o=lib.find(y=>y.k===x.k);return (x.redo||o.yt)&&!puede(o)?{...x,on:false,lock:true}:x});
     const fuera=items.filter(x=>x.lock).map(x=>'«'+esc(x.t)+'»').join(' y ');if(fuera)say('Este navegador no está habilitado para corregir temas, así que por ahora queda sin pasar '+fuera+'. Abrí una vez acá el link «Habilitar este dispositivo» que te pasó Claude y recargá esta página. '+(items.some(x=>!x.lock)?'Los demás los podés pasar igual.':''));$('#q').hidden=false;if(!items.length)say('Ya están todos con su video.')}
+  if(mode==='letras'){const L=lib.filter(x=>sinLetra(x)&&ytOk(x)&&puede(x)).sort((a,b)=>(a.at||0)-(b.at||0)),tl=deslistar(L.map(x=>x.title));
+    items=L.map((x,i)=>({k:x.k,t:tl[i],a:x.artist||'',v:x.yt.v,on:true,redo:true,letra:true}));await yaMedido();
+    items.forEach(x=>{if(!x.rec&&!x.lock){x.lock=true;x.on=false;x.st='en este navegador no está lo que se escuchó'}});$('#q').hidden=false;if(!items.length)say('No hay ningún tema tuyo sin letra.')}
   if(mode==='lista'&&$('#lks').value)await traer();
   if(mode==='set'){await yaMedido();if(items.some(x=>x.on)&&items.every(x=>x.rec||!x.on)){$('#perm').hidden=true;$('#intro').textContent='No hace falta volver a escucharlo: alcanza con tocar el botón.'}}
   paint();medBtn();
 })();
-if(/[?&]sktest/.test(location.search))window.__ck={clean,traer,ubicar,finish,puede,get db(){return db},get adm(){return adm},get items(){return items},get last(){return last},CP};
+if(/[?&]sktest/.test(location.search))window.__ck={deslistar,sinLetra,clean,traer,ubicar,finish,puede,get db(){return db},get adm(){return adm},get items(){return items},get last(){return last},CP};
 }
