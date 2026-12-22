@@ -194,7 +194,7 @@ addEventListener('beforeunload',e=>{if(busy)e.preventDefault()});
 (async()=>{
   const q=new URLSearchParams(location.search),k=q.get('k');mode=k||q.has('completar')?'set':'new';
   if(!(navigator.mediaDevices&&navigator.mediaDevices.getDisplayMedia))say('Para cargar temas con el video usá la compu, con Chrome o Edge.');
-  if(mode==='new'){$('#form').hidden=false;$('#intro').textContent='Pegá el link y Skore arma todo de una vez: los acordes, la letra y el video sincronizado.';
+  if(mode==='new'){$('#form').hidden=false;$('#intro').textContent='Pegá el link y Musikero arma todo de una vez: los acordes, la letra y el video sincronizado.';
     $('#ti').value=q.get('t')||'';$('#ar').value=q.get('a')||'';if(q.get('v')){$('#lk').value=q.get('v');$('#lk').oninput()}}
   else{$('#h1').textContent=k?'Ponerle el video':'Ponerles video a los temas cargados';$('#intro').textContent=k?'':'Suenan uno atrás del otro, enteros. Dejá la compu prendida: cada tema se guarda apenas termina, así que podés cortar y seguir después.'}
   try{db=await openDb();lib=await db.all();adm=await db.admin().catch(()=>false)}catch(e){console.error(e);say('No pude traer la biblioteca. Revisá la conexión y recargá la página.');return}

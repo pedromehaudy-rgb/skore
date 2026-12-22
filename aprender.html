@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="robots" content="noindex">
-<title>Skore · Aprender</title>
+<title>Musikero · Aprender</title>
 <meta name="theme-color" content="#f7fbff">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
@@ -114,7 +114,7 @@ body.i-voz .voz{margin-top:4px;height:134px;overflow:hidden}.voz p{margin:0 0 4p
 </style>
 </head>
 <body class="i-guitarra">
-<div class="topw"><header><a href="./" id="back" aria-label="Volver a Skore">Skore</a><div><b id="ttl">Cargando…</b><small id="sub"></small></div><select id="inst" aria-label="Instrumento"></select></header>
+<div class="topw"><header><a href="./" id="back" aria-label="Volver a Musikero">Musikero</a><div><b id="ttl">Cargando…</b><small id="sub"></small></div><select id="inst" aria-label="Instrumento"></select></header>
 <nav class="tabs"><div role="tablist"><button role="tab" data-tab="acordes" aria-selected="true">Acordes</button><button role="tab" data-tab="letra" aria-selected="false">Letra y acordes</button><button role="tab" data-tab="tocar" aria-selected="false">Tocar</button></div></nav></div>
 <div style="max-width:1080px;margin:0 auto;padding:0 14px"><p class="msg" id="msg" role="status" hidden></p></div>
 <section class="pane" id="p-acordes"><div id="chs"></div></section>
@@ -275,14 +275,14 @@ function loadYT(){if(ytAsked)return;ytAsked=true;const s=document.createElement(
 
 const norm=x=>String(x||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 function list(all){
-  document.title='Skore · Aprender';$('#ttl').textContent='Aprender';$('#sub').textContent='Elegí un tema';$('.tabs').hidden=$('#p-acordes').hidden=true;$('#inst').hidden=true;$('#p-lista').hidden=false;
+  document.title='Musikero · Aprender';$('#ttl').textContent='Aprender';$('#sub').textContent='Elegí un tema';$('.tabs').hidden=$('#p-acordes').hidden=true;$('#inst').hidden=true;$('#p-lista').hidden=false;
   const falta=all.filter(x=>!x.yt).length;$('#ltop').innerHTML=(falta?`<a class="abtn sec pconly" href="cargar.html?completar">Ponerles video a los ${falta} que faltan</a>`:'')+'<a class="abtn sec pconly" href="cargar.html">Agregar un tema</a>';
   const paint=()=>{const q=norm($('#lq').value),L=all.filter(x=>norm(x.title+' '+x.artist).includes(q)).sort((a,b)=>(b.yt?1:0)-(a.yt?1:0));
     $('#llist').innerHTML=L.map(x=>`<a href="?s=${encodeURIComponent(x.k)}"><span><b>${esc(x.title)}</b><small>${esc(x.artist||'')}</small></span><i class="${x.yt?'si':''}">${x.yt?'▶ con video':'sin video'}</i></a>`).join('')||'<p class="sub">No hay ningún tema con ese nombre.</p>'};
   $('#lq').addEventListener('input',paint);paint();
 }
 function open_(d){
-  song=d;$('#back').textContent='‹ Temas';$('#back').href='aprender.html';$('#back').setAttribute('aria-label','Volver a la lista de temas');document.title='Skore · Aprender · '+d.title;$('#ttl').textContent=d.title;$('#sub').textContent=d.artist||'';build(d);
+  song=d;$('#back').textContent='‹ Temas';$('#back').href='aprender.html';$('#back').setAttribute('aria-label','Volver a la lista de temas');document.title='Musikero · Aprender · '+d.title;$('#ttl').textContent=d.title;$('#sub').textContent=d.artist||'';build(d);
   if(!ev.length){$('.tabs').hidden=true;say('Este tema todavía no tiene acordes.');return}
   if(!SY.video){$('#p-tocar').classList.add('sinv');$('#nov').hidden=false;$('#nov').innerHTML=`<h2>${d.yt?'El video no coincide con el cifrado':'Este tema todavía no tiene video'}</h2><p class="sub">Los acordes y la letra ya los podés ver en las otras dos pestañas.</p><a class="abtn pconly" href="cargar.html?k=${encodeURIComponent(d.k)}">Ponerle el video</a><p class="sub nopc">El video se le pone desde la compu, con Chrome o Edge.</p>`}
   draw();show(location.hash.slice(1));requestAnimationFrame(frame);
