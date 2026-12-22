@@ -347,7 +347,7 @@ label{display:block;font-size:14px;color:var(--mute);margin:12px 0 4px}
         <input id="nickIn" maxlength="30" autocomplete="nickname" placeholder="Ej.: Pedro">
         <button class="primary" data-act="create" style="width:100%;min-height:50px;margin-top:14px">Crear una sala</button>
         <label for="codeIn" style="margin-top:18px">O entrá a una que ya está abierta</label>
-        <div class="row" style="flex-wrap:nowrap"><input id="codeIn" maxlength="30" autocomplete="off" placeholder="Nombre de la sala, ej.: Charly García"><button data-act="join" style="flex:none">Entrar</button></div>
+        <div class="row" style="flex-wrap:nowrap"><input id="codeIn" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Código de la sala, ej.: KMRT"><button data-act="join" style="flex:none">Entrar</button></div>
       </div>
       <div id="roomOn" hidden>
         <div class="arrive" id="arrive" hidden>
@@ -356,7 +356,7 @@ label{display:block;font-size:14px;color:var(--mute);margin:12px 0 4px}
           <label for="arrNick">Tu nombre</label><input id="arrNick" maxlength="30" autocomplete="nickname" placeholder="Ej.: Pedro">
           <button class="primary" data-act="arrgo" style="width:100%;margin-top:14px">A tocar</button>
         </div>
-        <div class="rcard ron"><div class="qr" id="qr"></div><div><small class="status">Estás en la sala</small><div class="code" id="codeLbl"></div><button class="primary" data-act="sharelink">Compartir link</button><p class="status" style="margin-top:8px">Se entra escaneando el QR o escribiendo el nombre.</p></div></div>
+        <div class="rcard ron"><div class="qr" id="qr"></div><div><small class="status">Estás en la sala</small><div class="code" id="codeLbl"></div><button class="primary" data-act="sharelink">Compartir link</button><p class="status" style="margin-top:8px">Se entra escaneando el QR o escribiendo el código.</p></div></div>
         <small class="status">Están tocando</small>
         <div class="peers" id="peers"></div>
       </div>
@@ -2108,21 +2108,12 @@ async function qSave(){
 // en el celular la conexión puede tardar varios segundos: se la espera en vez de dar error
 const waitFB=ms=>new Promise(r=>{const t0=Date.now();(function f(){if(FB&&uid)r(true);else if(Date.now()-t0>ms)r(false);else setTimeout(f,150)})()});
 const inTime=(p,ms)=>{let h;return Promise.race([p,new Promise((_,no)=>{h=setTimeout(()=>no({code:'demora'}),ms)})]).finally(()=>clearTimeout(h))};
-/* Las salas llevan nombres de músicos argentinos: {código: nombre y apellido, o nombre artístico}.
-   El código queda corto porque las reglas de Firestore aceptan hasta 12 letras. */
-const ROOMN={spinetta:'Luis Alberto Spinetta',charly:'Charly García',cerati:'Gustavo Cerati',fito:'Fito Páez',calamaro:'Andrés Calamaro',pappo:'Pappo',gardel:'Carlos Gardel',piazzolla:'Astor Piazzolla',goyeneche:'Roberto Goyeneche',troilo:'Aníbal Troilo',pugliese:'Osvaldo Pugliese',mercedessosa:'Mercedes Sosa',yupanqui:'Atahualpa Yupanqui',gilda:'Gilda',rodrigo:'Rodrigo',sandro:'Sandro',leongieco:'León Gieco',lucaprodan:'Luca Prodan',littonebbia:'Litto Nebbia',davidlebon:'David Lebón',moris:'Moris',tanguito:'Tanguito',miguelabuelo:'Miguel Abuelo',patriciasosa:'Patricia Sosa',cafrune:'Jorge Cafrune',falu:'Eduardo Falú',lasole:'Soledad Pastorutti',lerner:'Alejandro Lerner',vicentico:'Vicentico',ciro:'Andrés Ciro Martínez',indiosolari:'Indio Solari',skay:'Skay Beilinson',mollo:'Ricardo Mollo',palitoortega:'Palito Ortega',leodan:'Leo Dan',favio:'Leonardo Favio',baglietto:'Juan Carlos Baglietto',laloschifrin:'Lalo Schifrin',argerich:'Martha Argerich',ginastera:'Alberto Ginastera',discepolo:'Enrique Santos Discépolo',titamerello:'Tita Merello',magaldi:'Agustín Magaldi',darienzo:'Juan D’Arienzo',disarli:'Carlos Di Sarli',rivero:'Edmundo Rivero',juanamolina:'Juana Molina',santaolalla:'Gustavo Santaolalla',peteco:'Peteco Carabajal',guarany:'Horacio Guarany',jaimetorres:'Jaime Torres',barboza:'Raúl Barboza',cocomarola:'Tránsito Cocomarola',oscaraleman:'Oscar Alemán',lolitatorres:'Lolita Torres',nathypeluso:'Nathy Peluso',nickinicole:'Nicki Nicole',trueno:'Trueno',wos:'Wos',duki:'Duki'};
-const roomWords=t=>String(t||'').normalize('NFD').toLowerCase().replace(/[\u0300-\u036f'’]/g,'').split(/[^a-z0-9]+/).filter(Boolean);
-// lo que escribió alguien → código: vale el nombre completo, una parte ("Spinetta", "Charly") y el número del final
-function roomCodeOf(t){
-  let w=roomWords(t);const raw=w.join('');if(ROOMN[raw]||/^[a-z]+\d$/.test(raw)&&ROOMN[raw.slice(0,-1)])return raw;
-  let n='';const m=/^([a-z]*)(\d)$/.exec(w[w.length-1]||'');if(m){n=m[2];w=w.slice(0,-1).concat(m[1]||[])}
-  if(!w.length)return raw.slice(0,12);
-  const has=(x,y)=>x.some((_,i)=>y.every((v,j)=>x[i+j]===v)),all=Object.keys(ROOMN);
-  let hit=all.filter(c=>roomWords(ROOMN[c]).join('')===w.join(''));if(!hit.length)hit=all.filter(c=>has(roomWords(ROOMN[c]),w));
-  return hit.length===1?hit[0]+n:hit.length?'?':raw.slice(0,12);
-}
-function roomName(c){const m=/^([a-z]+)(\d)$/.exec(c);return ROOMN[c]||(m&&ROOMN[m[1]]?ROOMN[m[1]]+' '+m[2]:c.toUpperCase())}
-const ROOM_MS=12*3600e3; // sin movimiento en 12 horas, la sala se da por cerrada y su nombre queda libre
+/* Cada sala tiene un código de 4 letras. Solo consonantes que no se confunden al dictarlas:
+   así tampoco salen palabras. No importa si se escribe en mayúscula, minúscula o con espacios. */
+const ROOMCH='bcdfghjklmnprtx';
+const roomCodeOf=t=>String(t||'').normalize('NFD').toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,12);
+const roomName=c=>String(c).toUpperCase();
+const ROOM_MS=12*3600e3; // sin movimiento en 12 horas, la sala se da por cerrada y su código queda libre
 async function roomAlive(ref,snap){
   if(!snap.exists())return false;
   if(hora()-(+snap.data().at||0)<ROOM_MS)return true;
@@ -2130,13 +2121,12 @@ async function roomAlive(ref,snap){
   return ps.docs.some(p=>hora()-(+p.data().at||0)<ROOM_MS);
 }
 async function freeRoom(){
-  const mix=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
-  const base=Object.keys(ROOMN),tries=[...mix(base).slice(0,12),...mix(base.filter(c=>c.length<12).flatMap(c=>[2,3,4,5,6,7,8,9].map(n=>c+n))).slice(0,20)];
+  const tries=Array.from({length:12},()=>Array.from({length:4},()=>ROOMCH[Math.floor(Math.random()*ROOMCH.length)]).join(''));
   for(const c of tries){const ref=FB.doc(FB.db,'rooms',c);if(!await roomAlive(ref,await FB.getDoc(ref)))return c}
-  throw{code:'no hay nombres libres'};
+  throw{code:'no hay códigos libres'};
 }
 let joining=false;
-// modo: 'create' busca un nombre libre, 'join' entra solo si la sala está abierta, 'back' vuelve a la que estaba
+// modo: 'create' busca un código libre, 'join' entra solo si la sala está abierta, 'back' vuelve a la que estaba
 async function joinRoom(code,mode){
   if(joining)return;joining=true;
   const bs=document.querySelectorAll('[data-act=create],[data-act=join]');bs.forEach(b=>b.disabled=true);
@@ -2144,8 +2134,7 @@ async function joinRoom(code,mode){
 }
 async function joinRoom2(code,mode){
   const typed=String(code||'').trim();code=roomCodeOf(code);
-  if(!code&&mode!=='create'){roomMsg('Escribí el nombre de la sala.');return}
-  if(code==='?'){roomMsg(`Hay más de un músico que coincide con «${typed}»: escribí nombre y apellido.`);return}
+  if(!code&&mode!=='create'){roomMsg('Escribí el código de la sala.');return}
   if(!FB||!uid){roomMsg('Conectando con el servidor…');
     if(!await waitFB(30000)){roomMsg('No se pudo conectar con el servidor'+(fbErr?' ('+fbErr+')':'')+'. Fijate si tenés internet, recargá la página y probá de nuevo; si abriste el link desde WhatsApp o Instagram, abrilo en Chrome o Safari.');return}}
   nick=$('#nickIn').value.trim().slice(0,30);store.set('nick',nick);
@@ -2154,7 +2143,7 @@ async function joinRoom2(code,mode){
     await inTime(syncClock(5),6000).catch(()=>{}); // si no se pudo medir, se entra igual y se vuelve a probar después
     if(mode==='create')code=await inTime(freeRoom(),25000);
     const rref=FB.doc(FB.db,'rooms',code),snap=await inTime(FB.getDoc(rref).catch(async e=>{if(e&&e.code!=='unavailable')throw e;await new Promise(k=>setTimeout(k,1500));return FB.getDoc(rref)}),25000),cur=mode!=='create'&&snap.exists()&&snap.data().s;
-    if(mode==='join'&&!await inTime(roomAlive(rref,snap),20000)){roomMsg(`No encontré ninguna sala abierta que se llame «${ROOMN[code]?roomName(code):typed}». Fijate cómo está escrito, o creá una nueva.`);return}
+    if(mode==='join'&&!await inTime(roomAlive(rref,snap),20000)){roomMsg(`No encontré ninguna sala abierta con el código «${typed}». Fijate que esté bien escrito, o creá una nueva.`);return}
     await leaveRoom(true);
     const mine=Object.fromEntries(Object.entries(Q).filter(([,v])=>v&&!String(v.s).startsWith('lc-')).map(([k,v])=>[k,{...v,by:nick}]));
     roomCode=code;room={code};
