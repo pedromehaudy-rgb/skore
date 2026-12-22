@@ -1777,7 +1777,7 @@ async function audReanalyze(){ // re-analiza con las mediciones guardadas; no to
     const s=[...dbSongs,...localSongs].find(z=>z.k===r.k);if(!s){nohay++;continue}
     if(r.txt==null||s.text!==r.txt){mano++;continue}
     msg.textContent=`Analizando «${r.t||s.title}»…`;await new Promise(z=>setTimeout(z,30));
-    let res=null;try{res=DET.decide(DET.unpack(r),{})}catch(e){}if(!res)continue;
+    let res=null;try{res=DET.decide(DET.unpack(r),r.bpm?{bpm:r.bpm}:{})}catch(e){}if(!res)continue;
     const it={t:s.title,a:s.artist};await btLyrics(it);
     const {o}=btBuild(res,it,res.musicEnd-res.musicStart),up={bpm:o.bpm,key:o.key,text:o.text};
     try{if(s.id.startsWith('db-')){const {id,...doc}=s;await dbNS.doc('songs/'+s.k).set({...doc,...up})}Object.assign(s,up);if(!s.id.startsWith('db-'))store.set('songs',localSongs);
