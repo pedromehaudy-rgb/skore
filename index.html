@@ -70,7 +70,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .sw[aria-pressed=true]{background:var(--ch)}.sw[aria-pressed=true]::after{transform:translateX(24px)}
 .home{position:fixed;inset:0;z-index:9;background:var(--bg);overflow:auto;padding:16px max(4vw,16px) 110px}
 .hwrap{max-width:720px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
-.hhead{min-height:44px;display:flex;justify-content:space-between;align-items:center}.hhead .brand{font-size:36px}
+.hhead{min-height:44px;display:flex;justify-content:space-between;align-items:center}.hhead .brand{font-size:36px;flex:none}.hhead{gap:14px}.hhead .roombtn{flex:0 1 auto;min-width:0}
 .hwrap .band{margin-top:-6px;width:100%}
 .resume{display:flex;align-items:center;gap:14px;width:100%;text-align:left;border:0;border-radius:18px;background:#0b2545;color:#f7fbff;padding:16px;margin-bottom:18px}
 @media(prefers-color-scheme:dark){.resume{background:#1b3354}}
@@ -343,7 +343,7 @@ label{display:block;font-size:14px;color:var(--mute);margin:12px 0 4px}
         <input id="nickIn" maxlength="30" autocomplete="nickname" placeholder="Ej.: Pedro">
         <button class="primary" data-act="create" style="width:100%;min-height:50px;margin-top:14px">Crear una sala</button>
         <label for="codeIn" style="margin-top:18px">O entrá a una que ya está abierta</label>
-        <div class="row" style="flex-wrap:nowrap"><input id="codeIn" maxlength="30" autocomplete="off" placeholder="Nombre de la sala, ej.: Spinetta"><button data-act="join" style="flex:none">Entrar</button></div>
+        <div class="row" style="flex-wrap:nowrap"><input id="codeIn" maxlength="30" autocomplete="off" placeholder="Nombre de la sala, ej.: Charly García"><button data-act="join" style="flex:none">Entrar</button></div>
       </div>
       <div id="roomOn" hidden>
         <div class="arrive" id="arrive" hidden>
@@ -2041,11 +2041,19 @@ async function qSave(){
 // en el celular la conexión puede tardar varios segundos: se la espera en vez de dar error
 const waitFB=ms=>new Promise(r=>{const t0=Date.now();(function f(){if(FB&&uid)r(true);else if(Date.now()-t0>ms)r(false);else setTimeout(f,150)})()});
 const inTime=(p,ms)=>{let h;return Promise.race([p,new Promise((_,no)=>{h=setTimeout(()=>no({code:'demora'}),ms)})]).finally(()=>clearTimeout(h))};
-/* Las salas llevan nombres de músicos argentinos. El código es el nombre sin espacios ni tildes
-   (hasta 12 letras: es lo que aceptan las reglas de Firestore). */
-const ROOMS=['Spinetta','Charly','Cerati','Fito','Calamaro','Pappo','Gardel','Piazzolla','Goyeneche','Troilo','Pugliese','Mercedes Sosa','Yupanqui','Gilda','Rodrigo','Sandro','León Gieco','Luca Prodan','Litto Nebbia','David Lebón','Moris','Tanguito','Miguel Abuelo','Patricia Sosa','Cafrune','Falú','La Sole','Lerner','Vicentico','Ciro','Indio Solari','Skay','Mollo','Palito Ortega','Leo Dan','Favio','Baglietto','Lalo Schifrin','Argerich','Ginastera','Discépolo','Tita Merello','Magaldi','Darienzo','Di Sarli','Rivero','Juana Molina','Santaolalla','Peteco','Guarany','Jaime Torres','Barboza','Cocomarola','Oscar Alemán','Lolita Torres','Nathy Peluso','Nicki Nicole','Trueno','Wos','Duki'];
-const roomSlug=t=>String(t||'').normalize('NFD').toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,12);
-const ROOMN=Object.fromEntries(ROOMS.map(n=>[roomSlug(n),n]));
+/* Las salas llevan nombres de músicos argentinos: {código: nombre y apellido, o nombre artístico}.
+   El código queda corto porque las reglas de Firestore aceptan hasta 12 letras. */
+const ROOMN={spinetta:'Luis Alberto Spinetta',charly:'Charly García',cerati:'Gustavo Cerati',fito:'Fito Páez',calamaro:'Andrés Calamaro',pappo:'Pappo',gardel:'Carlos Gardel',piazzolla:'Astor Piazzolla',goyeneche:'Roberto Goyeneche',troilo:'Aníbal Troilo',pugliese:'Osvaldo Pugliese',mercedessosa:'Mercedes Sosa',yupanqui:'Atahualpa Yupanqui',gilda:'Gilda',rodrigo:'Rodrigo',sandro:'Sandro',leongieco:'León Gieco',lucaprodan:'Luca Prodan',littonebbia:'Litto Nebbia',davidlebon:'David Lebón',moris:'Moris',tanguito:'Tanguito',miguelabuelo:'Miguel Abuelo',patriciasosa:'Patricia Sosa',cafrune:'Jorge Cafrune',falu:'Eduardo Falú',lasole:'Soledad Pastorutti',lerner:'Alejandro Lerner',vicentico:'Vicentico',ciro:'Andrés Ciro Martínez',indiosolari:'Indio Solari',skay:'Skay Beilinson',mollo:'Ricardo Mollo',palitoortega:'Palito Ortega',leodan:'Leo Dan',favio:'Leonardo Favio',baglietto:'Juan Carlos Baglietto',laloschifrin:'Lalo Schifrin',argerich:'Martha Argerich',ginastera:'Alberto Ginastera',discepolo:'Enrique Santos Discépolo',titamerello:'Tita Merello',magaldi:'Agustín Magaldi',darienzo:'Juan D’Arienzo',disarli:'Carlos Di Sarli',rivero:'Edmundo Rivero',juanamolina:'Juana Molina',santaolalla:'Gustavo Santaolalla',peteco:'Peteco Carabajal',guarany:'Horacio Guarany',jaimetorres:'Jaime Torres',barboza:'Raúl Barboza',cocomarola:'Tránsito Cocomarola',oscaraleman:'Oscar Alemán',lolitatorres:'Lolita Torres',nathypeluso:'Nathy Peluso',nickinicole:'Nicki Nicole',trueno:'Trueno',wos:'Wos',duki:'Duki'};
+const roomWords=t=>String(t||'').normalize('NFD').toLowerCase().replace(/[\u0300-\u036f'’]/g,'').split(/[^a-z0-9]+/).filter(Boolean);
+// lo que escribió alguien → código: vale el nombre completo, una parte ("Spinetta", "Charly") y el número del final
+function roomCodeOf(t){
+  let w=roomWords(t);const raw=w.join('');if(ROOMN[raw]||/^[a-z]+\d$/.test(raw)&&ROOMN[raw.slice(0,-1)])return raw;
+  let n='';const m=/^([a-z]*)(\d)$/.exec(w[w.length-1]||'');if(m){n=m[2];w=w.slice(0,-1).concat(m[1]||[])}
+  if(!w.length)return raw.slice(0,12);
+  const has=(x,y)=>x.some((_,i)=>y.every((v,j)=>x[i+j]===v)),all=Object.keys(ROOMN);
+  let hit=all.filter(c=>roomWords(ROOMN[c]).join('')===w.join(''));if(!hit.length)hit=all.filter(c=>has(roomWords(ROOMN[c]),w));
+  return hit.length===1?hit[0]+n:hit.length?'?':raw.slice(0,12);
+}
 function roomName(c){const m=/^([a-z]+)(\d)$/.exec(c);return ROOMN[c]||(m&&ROOMN[m[1]]?ROOMN[m[1]]+' '+m[2]:c.toUpperCase())}
 const ROOM_MS=12*3600e3; // sin movimiento en 12 horas, la sala se da por cerrada y su nombre queda libre
 async function roomAlive(ref,snap){
@@ -2068,8 +2076,9 @@ async function joinRoom(code,mode){
   try{await joinRoom2(code,mode)}finally{joining=false;bs.forEach(b=>b.disabled=false)}
 }
 async function joinRoom2(code,mode){
-  const typed=String(code||'').trim();code=roomSlug(code);
+  const typed=String(code||'').trim();code=roomCodeOf(code);
   if(!code&&mode!=='create'){roomMsg('Escribí el nombre de la sala.');return}
+  if(code==='?'){roomMsg(`Hay más de un músico que coincide con «${typed}»: escribí nombre y apellido.`);return}
   if(!FB||!uid){roomMsg('Conectando con el servidor…');
     if(!await waitFB(30000)){roomMsg('No se pudo conectar con el servidor'+(fbErr?' ('+fbErr+')':'')+'. Fijate si tenés internet, recargá la página y probá de nuevo; si abriste el link desde WhatsApp o Instagram, abrilo en Chrome o Safari.');return}}
   nick=$('#nickIn').value.trim().slice(0,30);store.set('nick',nick);
@@ -2077,7 +2086,7 @@ async function joinRoom2(code,mode){
   try{
     if(mode==='create')code=await inTime(freeRoom(),25000);
     const rref=FB.doc(FB.db,'rooms',code),snap=await inTime(FB.getDoc(rref).catch(async e=>{if(e&&e.code!=='unavailable')throw e;await new Promise(k=>setTimeout(k,1500));return FB.getDoc(rref)}),25000),cur=mode!=='create'&&snap.exists()&&snap.data().s;
-    if(mode==='join'&&!await inTime(roomAlive(rref,snap),20000)){roomMsg(`No encontré ninguna sala abierta que se llame «${ROOMN[code]||typed}». Fijate cómo está escrito, o creá una nueva.`);return}
+    if(mode==='join'&&!await inTime(roomAlive(rref,snap),20000)){roomMsg(`No encontré ninguna sala abierta que se llame «${ROOMN[code]?roomName(code):typed}». Fijate cómo está escrito, o creá una nueva.`);return}
     await leaveRoom(true);
     const mine=Object.fromEntries(Object.entries(Q).filter(([,v])=>v&&!String(v.s).startsWith('lc-')).map(([k,v])=>[k,{...v,by:nick}]));
     roomCode=code;room={code};
