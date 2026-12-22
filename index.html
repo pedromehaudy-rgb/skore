@@ -93,13 +93,22 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .toast{position:fixed;left:50%;bottom:150px;transform:translateX(-50%);z-index:12;max-width:min(92vw,460px);width:max-content;background:var(--ink);color:var(--bg);border-radius:12px;padding:12px 16px;font-size:15px}
 .link{border:0;background:none;padding:0 4px;color:var(--ch);text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hlist h2{margin:6px 0 0;font-size:30px}
-.tn-note{font:700 110px/1 "Barlow Condensed",sans-serif;text-align:center;color:var(--ink);margin:8px 0 0}
+.tn-ins{display:grid;grid-template-columns:repeat(auto-fit,minmax(64px,1fr));gap:6px}.tn-ins button{min-height:44px;padding:0 4px;font-size:15px}.tn-ins button[aria-pressed=true]{background:#0b2545;color:#f7fbff;border-color:#0b2545}
+.tn-opts{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}.tn-opts label{display:flex;flex-direction:column;gap:4px;margin:0;flex:1 1 140px}
+.tn-note{font:700 110px/1 "Barlow Condensed",sans-serif;text-align:center;color:var(--ink);margin:8px 0 0;transition:opacity .2s}
+.tn-note.hold,.tn-needle.hold{opacity:.4}
+.tn-sub{text-align:center;margin:2px 0 0;color:var(--mute);font-size:16px;min-height:24px}
+.tn-ok{position:absolute;top:0;bottom:0;left:47%;width:6%;background:#1a7f4b26}
+.tn-info b{font-size:17px;color:var(--ink)}.tn-info b.ok{color:#1a7f4b}
+.tn-hz{text-align:center;color:var(--mute);font-size:13px;margin:4px 0 0;min-height:20px}
 .tn-note.ok{color:#1a7f4b}
 .tn-meter{position:relative;height:46px;margin:8px 0 4px;border-radius:12px;background:var(--panel);border:1px solid var(--line)}
 .tn-meter::before{content:"";position:absolute;left:50%;top:6px;bottom:6px;width:2px;background:#1a7f4b}
 .tn-needle{position:absolute;top:4px;bottom:4px;left:50%;width:6px;margin-left:-3px;border-radius:3px;background:var(--live);transition:left .08s}
 .tn-info{display:flex;justify-content:space-between;color:var(--mute);font-size:14px}
-.tn-str{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.tn-str button{flex:1;min-width:48px;font:700 20px/1 "Barlow Condensed",sans-serif}
+.tn-str{display:grid;grid-template-columns:repeat(auto-fit,minmax(56px,1fr));gap:6px;margin-top:6px}.tn-str button{padding:0 2px;min-height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font:700 20px/1 "Barlow Condensed",sans-serif}
+.tn-str button small{font:400 12px/1 "Atkinson Hyperlegible",sans-serif;color:var(--mute)}
+.tn-str button.cur{border-color:var(--live);box-shadow:0 0 0 2px var(--live)}.tn-str button.done{background:#1a7f4b1f}.tn-str button.done small{color:#1a7f4b}
 .hlh h2{margin:0}.hlh{display:flex;justify-content:space-between;align-items:center}.hlh h2{margin:0;font-size:26px}
 .chips.parts{display:flex;flex-wrap:wrap}.chips.parts button{border-radius:12px;font-weight:700;border-color:var(--cel);background:light-dark(#e3effa,#1b3354)}.chips.parts button[aria-pressed=false]{text-decoration:line-through;opacity:.55}.sec.skipd{opacity:.4}.sec.skipd h3 small{font-size:13px}
 .delb{padding:8px 10px;color:var(--mute)}.delb.armed{color:#fff;background:#c0392b;border-color:#c0392b;font-weight:700;font-size:13px}
@@ -380,14 +389,17 @@ label{display:block;font-size:14px;color:var(--mute);margin:12px 0 4px}
   <input id="jamLat" type="range" min="0" max="300" step="5" value="0">
   <p class="help">Los auriculares Bluetooth atrasan el clic entre 150 y 250 ms: subilo hasta que tu clic caiga junto con el de los demás. Con cable, dejalo en 0. Es de este dispositivo y vale para todas las canciones.</p></div></div>
     <div class="pane" data-tab="afinador" id="tuner" hidden><h2>Afinador</h2>
-  <div class="seg" style="grid-template-columns:repeat(3,1fr)"><button data-act="tunin" data-v="guitarra" aria-pressed="true">Guitarra</button><button data-act="tunin" data-v="bajo">Bajo</button><button data-act="tunin" data-v="ukelele">Ukelele</button></div>
+  <div class="tn-ins" role="group" aria-label="Instrumento"><button data-act="tunin" data-v="guitarra">Guitarra</button><button data-act="tunin" data-v="bajo">Bajo</button><button data-act="tunin" data-v="ukelele">Ukelele</button><button data-act="tunin" data-v="vientos">Vientos</button><button data-act="tunin" data-v="cromatico">Cromático</button></div>
+  <div class="tn-opts"><label id="tnSetL">Afinación<select id="tnSet"></select></label><label>La de referencia<select id="tnA4"><option>440</option><option>441</option><option>442</option><option>443</option><option>444</option><option>445</option></select></label></div>
   <p class="tn-note" id="tnNote">—</p>
-  <div class="tn-meter" aria-hidden="true"><div class="tn-needle" id="tnNeedle"></div></div>
-  <div class="tn-info"><span>♭ bajo</span><span id="tnHz">Tocá una cuerda</span><span>alto ♯</span></div>
-  <div class="row" style="margin-top:14px"><button class="primary" data-act="tunmic" id="tnMic">Activar micrófono</button></div>
+  <p class="tn-sub" id="tnSub">Activá el micrófono y tocá una nota</p>
+  <div class="tn-meter" aria-hidden="true"><div class="tn-ok"></div><div class="tn-needle" id="tnNeedle"></div></div>
+  <div class="tn-info"><span>♭ bajo</span><b id="tnDir"></b><span>alto ♯</span></div>
+  <p class="tn-hz" id="tnHz"></p>
+  <div class="row" style="margin-top:10px"><button class="primary" data-act="tunmic" id="tnMic">Activar micrófono</button></div>
   <p class="status" id="tnMsg"></p>
-  <h3>Afinar de oído</h3>
-  <p class="status">Tocá una cuerda para escuchar su nota de referencia.</p>
+  <h3 id="tnStrH">Cuerdas</h3>
+  <p class="status" id="tnStrP">Tocá una para escuchar su nota. Se marca ✓ cuando la afinás.</p>
   <div class="tn-str" id="tnStr"></div></div>
   </div>
 </section>
@@ -1886,37 +1898,90 @@ function showTab(t){
   if(t!=='afinador')tunStop();
   if(t==='sala'){put('#listBox','#listInPane');$('#nickIn').value=$('#nickIn').value||nick;qMsg('')}
   if(t==='jam'){put('#jamBox','#jamInPane');jamOpen()}
-  if(t==='afinador'){if(TUNE[inst])tunInst=inst;renderTun()}
+  if(t==='afinador'){if(!store.get('tun.i','')){if(TUNS[inst])tunInst=inst;else if(HTR.hasOwnProperty(inst)){tunInst='vientos';tunHorn=inst}}renderTun()}
   renderHome();renderRoom();$('#home').scrollTop=0;
 }
 let toastT=0;
 function toast(t){const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>{e.hidden=true},2600)}
 /* ---------- afinador ---------- */
-const TUNE={guitarra:[['Mi',40],['La',45],['Re',50],['Sol',55],['Si',59],['Mi',64]],bajo:[['Mi',28],['La',33],['Re',38],['Sol',43]],ukelele:[['Sol',67],['Do',60],['Mi',64],['La',69]]};
-const SOLF=['Do','Do#','Re','Re#','Mi','Fa','Fa#','Sol','Sol#','La','La#','Si'];
-let tunInst='guitarra',tunStream=null,tunCtx=null,tunRaf=0;
-function renderTun(){document.querySelectorAll('#tuner [data-act=tunin]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===tunInst));
-  $('#tnStr').innerHTML=TUNE[tunInst].map(([n,m])=>`<button data-act="tunref" data-m="${m}" aria-label="Escuchar ${n}">${n}</button>`).join('')}
-function refTone(m){try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();actx.resume();const t=actx.currentTime,f=440*Math.pow(2,(m-69)/12);
+/* ---------- afinador ----------
+   Detección con YIN (de Cheveigné y Kawahara): sin saltos de octava y firme en graves (Si del bajo de 5).
+   Cuerdas: reconoce la más cercana a la nota que suena. Vientos: muestra la nota ESCRITA y aclara la que suena. */
+const NN=['Do','Do♯','Re','Mi♭','Mi','Fa','Fa♯','Sol','La♭','La','Si♭','Si'];
+const TUNS={
+  guitarra:[['Estándar',[40,45,50,55,59,64]],['Drop D',[38,45,50,55,59,64]],['Medio tono abajo',[39,44,49,54,58,63]],['Un tono abajo',[38,43,48,53,57,62]]],
+  bajo:[['4 cuerdas',[28,33,38,43]],['5 cuerdas (Si grave)',[23,28,33,38,43]],['Medio tono abajo',[27,32,37,42]],['Drop D',[26,33,38,43]]],
+  ukelele:[['Estándar (Sol agudo)',[67,60,64,69]],['Sol grave',[55,60,64,69]]]};
+// cuánto más agudo se escribe que lo que suena (en semitonos, con la octava)
+const HTR={trompeta:2,trombon:0,saxsop:2,saxalto:9,saxtenor:14,saxbar:21};
+const HWB={trombon:48}; // nota escrita desde la que arrancan los botones de referencia (Do)
+let tunInst=store.get('tun.i','guitarra'),tunStream=null,tunCtx=null,tunRaf=0,a4=clamp(+store.get('tun.a4',440)||440,430,450);
+let tunHorn=store.get('tun.h','saxalto'),tunSet=store.get('tun.s',{}),tunDone={},tunHist=[],tunSm=null,tunLast=0,tunOkT=0,tunCur=-1;
+if(!TUNS[tunInst]&&tunInst!=='vientos'&&tunInst!=='cromatico')tunInst='guitarra';if(!HTR.hasOwnProperty(tunHorn))tunHorn='saxalto';
+const tunStrings=()=>{const L=TUNS[tunInst];if(!L)return null;const k=clamp(+tunSet[tunInst]||0,0,L.length-1);return L[k][1]};
+const nName=m=>NN[((Math.round(m)%12)+12)%12];
+const oct=m=>Math.floor(Math.round(m)/12)-1;
+function renderTun(){
+  document.querySelectorAll('#tuner [data-act=tunin]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===tunInst));
+  const sel=$('#tnSet'),L=TUNS[tunInst];$('#tnA4').value=String(a4);
+  $('#tnSetL').hidden=tunInst==='cromatico';
+  if(L){$('#tnSetL').firstChild.textContent='Afinación';sel.innerHTML=L.map(([n],i)=>`<option value="${i}">${esc(n)}</option>`).join('');sel.value=String(clamp(+tunSet[tunInst]||0,0,L.length-1))}
+  else if(tunInst==='vientos'){$('#tnSetL').firstChild.textContent='Instrumento';sel.innerHTML=Object.keys(HTR).map(k=>`<option value="${k}">${esc(INAME[k])}${HORN[k]&&HORN[k].t?' en '+HORN[k].k:''}</option>`).join('');sel.value=tunHorn}
+  const st=tunStrings();
+  if(st){$('#tnStrH').textContent='Cuerdas';$('#tnStrP').textContent='Tocá una para escuchar su nota. Se marca ✓ cuando la afinás.';
+    $('#tnStr').innerHTML=st.map((m,i)=>`<button data-act="tunref" data-m="${m}" data-i="${i}" class="${tunDone[tunInst+i]?'done':''}${i===tunCur?' cur':''}" aria-label="Escuchar cuerda ${st.length-i}, ${nName(m)}">${nName(m)}<small>${tunDone[tunInst+i]?'✓':(st.length-i)+'ª'}</small></button>`).join('')}
+  else if(tunInst==='vientos'){const t=HTR[tunHorn],w0=HWB[tunHorn]??72;
+    $('#tnStrH').textContent='Notas de referencia';$('#tnStrP').textContent=t?`Nombradas como las leés en la partitura (${INAME[tunHorn]} en ${HORN[tunHorn].k}). Abajo, la nota que suena.`:'El trombón está en Do: lo escrito y lo que suena coinciden.';
+    $('#tnStr').innerHTML=[0,2,4,5,7,9,11].map(d=>{const w=w0+d,snd=w-t;return `<button data-act="tunref" data-m="${snd}" aria-label="Escuchar ${nName(w)} escrito${t?', suena '+nName(snd):''}">${nName(w)}<small>${t?'suena '+nName(snd):'&nbsp;'}</small></button>`}).join('')}
+  else{$('#tnStrH').textContent='Notas de referencia';$('#tnStrP').textContent='Tocá una para escucharla (cuarta octava, la del Do central).';
+    $('#tnStr').innerHTML=[60,62,64,65,67,69,71].map(m=>`<button data-act="tunref" data-m="${m}" aria-label="Escuchar ${nName(m)}">${nName(m)}<small>${oct(m)}</small></button>`).join('')}
+}
+function refTone(m){try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();actx.resume();const t=actx.currentTime,f=a4*Math.pow(2,(m-69)/12);
   [1,2,3].forEach((h,i)=>{const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=f*h;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime([.35,.12,.05][i],t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+2.2);o.connect(g).connect(actx.destination);o.start(t);o.stop(t+2.3)})}catch(e){}}
-function detect(buf,sr){
-  let rms=0;for(const v of buf)rms+=v*v;rms=Math.sqrt(rms/buf.length);if(rms<.01)return -1;
-  const N=buf.length,n=Math.min(N,Math.ceil(sr/30)+2),c=new Float32Array(n);for(let l=0;l<n;l++){let s2=0;for(let i=0;i<N-l;i++)s2+=buf[i]*buf[i+l];c[l]=s2}
-  let d=0;while(d<n-1&&c[d]>c[d+1])d++;let mx=-1,pos=-1;for(let i=d;i<n;i++)if(c[i]>mx){mx=c[i];pos=i}
-  if(pos<=0||pos>=n-1)return -1;const x1=c[pos-1],x2=c[pos],x3=c[pos+1],a2=(x1+x3-2*x2)/2,b2=(x3-x1)/2;
-  return sr/(a2?pos-b2/(2*a2):pos);
+// YIN: devuelve [frecuencia, claridad 0-1] o null. fmin/fmax acotan la búsqueda; si fmin es grave se baja la frecuencia de muestreo a la mitad
+function yin(buf,sr,fmin,fmax){
+  let rms=0;for(let i=0;i<buf.length;i++)rms+=buf[i]*buf[i];rms=Math.sqrt(rms/buf.length);if(rms<.006)return null;
+  let x=buf,r=sr;if(fmin<60){const h=new Float32Array(buf.length>>1);for(let i=0;i<h.length;i++)h[i]=(buf[2*i]+buf[2*i+1])/2;x=h;r=sr/2}
+  const tMax=Math.min(Math.ceil(r/fmin)+2,x.length>>1),tMin=Math.max(2,Math.floor(r/fmax)),W=x.length-tMax,d=new Float32Array(tMax+1);
+  for(let t=1;t<=tMax;t++){let s2=0;for(let i=0;i<W;i++){const v=x[i]-x[i+t];s2+=v*v}d[t]=s2}
+  let run=0;d[0]=1;for(let t=1;t<=tMax;t++){run+=d[t];d[t]=run?d[t]*t/run:1}
+  let tau=-1;for(let t=tMin;t<tMax;t++){if(d[t]<.15){while(t+1<tMax&&d[t+1]<d[t])t++;tau=t;break}}
+  if(tau<0){let b=1;for(let t=tMin;t<tMax;t++)if(d[t]<b){b=d[t];tau=t}if(b>.35)return null}
+  const x0=d[tau-1],x1=d[tau],x2=d[tau+1]??x1,den=x0+x2-2*x1,ft=den?tau+(x0-x2)/(2*den):tau;
+  return [r/ft,1-x1];
+}
+function tunRange(){const st=tunStrings();if(st)return [Math.max(25,440*Math.pow(2,(Math.min(...st)-3-69)/12)),440*Math.pow(2,(Math.max(...st)+5-69)/12)];
+  return tunInst==='vientos'?[60,1400]:[60,1500]}
+function tunShow(f){
+  const now=performance.now();
+  if(!f){if(tunLast&&now-tunLast>250){$('#tnNote').classList.add('hold');$('#tnNeedle').classList.add('hold')}return}
+  const m=69+12*Math.log2(f/a4);
+  // mediana de las últimas lecturas: saca los picos sueltos del ataque
+  tunHist.push(m);if(tunHist.length>5)tunHist.shift();const med=[...tunHist].sort((a,b)=>a-b)[tunHist.length>>1];
+  if(Math.abs(m-med)>.5)return;
+  if(tunSm==null||Math.abs(m-tunSm)>.6||now-tunLast>400)tunSm=m;else tunSm=tunSm*.75+m*.25;
+  tunLast=now;$('#tnNote').classList.remove('hold');$('#tnNeedle').classList.remove('hold');
+  const st=tunStrings();let target=Math.round(tunSm),note,sub='';
+  if(st){let bi=0;st.forEach((s0,i)=>{if(Math.abs(s0-tunSm)<Math.abs(st[bi]-tunSm))bi=i});target=st[bi];
+    if(bi!==tunCur){tunCur=bi;tunOkT=0;renderTun()}
+    note=nName(target);const n=st.length-bi;sub=`${n}ª cuerda`+(Math.round(tunSm)!==target?` · ahora suena ${nName(tunSm)}`:'')}
+  else if(tunInst==='vientos'){const t=HTR[tunHorn];note=nName(target+t);sub=t?`suena ${nName(target)} (${INAME[tunHorn]} en ${HORN[tunHorn].k})`:`${INAME[tunHorn]} en Do`}
+  else{note=nName(target);sub='octava '+oct(target)}
+  const ct=(tunSm-target)*100,ok=Math.abs(ct)<=3;
+  $('#tnNote').textContent=note;$('#tnNote').classList.toggle('ok',ok);$('#tnSub').textContent=sub;
+  $('#tnNeedle').style.left=(50+Math.max(-50,Math.min(50,ct))).toFixed(1)+'%';
+  const dir=$('#tnDir');dir.classList.toggle('ok',ok);
+  dir.textContent=ok?'✓ Afinada':Math.abs(ct)>=50?(ct<0?'↑ Subí bastante':'↓ Bajá bastante'):(ct<0?'↑ Subí':'↓ Bajá');
+  $('#tnHz').textContent=`${f.toFixed(1)} Hz · ${ct>0?'+':''}${Math.round(ct)} cents · La ${a4}`;
+  if(st&&ok){if(!tunOkT)tunOkT=now;else if(now-tunOkT>600&&!tunDone[tunInst+tunCur]){tunDone[tunInst+tunCur]=1;renderTun()}}else tunOkT=0;
 }
 async function tunStart(){
   if(tunStream){tunStop();return}
   try{
     tunStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
     tunCtx=new (window.AudioContext||window.webkitAudioContext)();const src=tunCtx.createMediaStreamSource(tunStream),an=tunCtx.createAnalyser();an.fftSize=4096;src.connect(an);
-    const buf=new Float32Array(an.fftSize);$('#tnMic').textContent='Parar';$('#tnMsg').textContent='';let sm=null;
-    let fr=0;const loop=()=>{if(fr++%4){tunRaf=requestAnimationFrame(loop);return}an.getFloatTimeDomainData(buf);const f=detect(buf,tunCtx.sampleRate);
-      if(f>25&&f<1500){const m=69+12*Math.log2(f/440),r=Math.round(m),ct=(m-r)*100;sm=sm==null?ct:sm*.7+ct*.3;
-        $('#tnNote').textContent=SOLF[(r%12+12)%12];$('#tnNote').classList.toggle('ok',Math.abs(sm)<5);
-        $('#tnNeedle').style.left=(50+Math.max(-50,Math.min(50,sm))).toFixed(1)+'%';
-        $('#tnHz').textContent=`${f.toFixed(1)} Hz · ${sm>0?'+':''}${Math.round(sm)} cents`}
+    const buf=new Float32Array(an.fftSize);$('#tnMic').textContent='Parar';$('#tnMsg').textContent='';tunHist=[];tunSm=null;tunLast=0;
+    let fr=0;const loop=()=>{if(fr++%2===0){an.getFloatTimeDomainData(buf);const [lo,hi]=tunRange(),y=yin(buf,tunCtx.sampleRate,lo,hi);tunShow(y&&y[1]>.6&&y[0]>=lo&&y[0]<=hi?y[0]:0)}
       tunRaf=requestAnimationFrame(loop)};loop();
   }catch(e){tunStream=null;$('#tnMsg').textContent='No pude usar el micrófono. Fijate que el navegador tenga permiso para usarlo (el candado al lado de la dirección). Mientras, podés afinar de oído con las notas de abajo.'}
 }
@@ -2664,7 +2729,7 @@ function act(a,el){
     case'jam':hideAll();if(inHome())showTab('jam');else{put('#jamBox','#jamInSheet');jamOpen();show('#ovJam')}break;
     case'jamex':{const x=JAMEX[+el.dataset.i];if(x){$('#jamP').value=x[1];$('#jamM').value=x[2];$('#jamBpm').value=x[3];jamPrev()}break}
     case'jamgo':jamGo();break;
-    case'tunin':tunInst=el.dataset.v;renderTun();break;
+    case'tunin':tunInst=el.dataset.v;store.set('tun.i',tunInst);tunCur=-1;tunHist=[];renderTun();break;
     case'tunref':refTone(+el.dataset.m);break;
     case'tunmic':tunStart();break;
     case'mine':show('#ovMine');break;
@@ -2755,6 +2820,8 @@ document.addEventListener('keydown',e=>{
 });
 $('#hq').addEventListener('input',renderHome);
 $('#jamP').addEventListener('input',jamPrev);
+$('#tnSet').addEventListener('change',e=>{if(tunInst==='vientos'){tunHorn=e.target.value;store.set('tun.h',tunHorn)}else{tunSet[tunInst]=+e.target.value;store.set('tun.s',tunSet);tunDone={}}tunCur=-1;renderTun()});
+$('#tnA4').addEventListener('change',e=>{a4=clamp(+e.target.value||440,430,450);store.set('tun.a4',a4);tunSm=null;tunHist=[];renderTun()});
 document.addEventListener('pointerdown',()=>{if(actx&&actx.state==='suspended')actx.resume().catch(()=>{})});
 $('#jamLat').addEventListener('input',e=>{latMs=clamp(+e.target.value||0,0,300);store.set('lat',latMs);$('#jamLatV').textContent=latMs;resetMetro()});
 $('#edForm').addEventListener('submit',saveSong);
