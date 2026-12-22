@@ -1055,7 +1055,11 @@ function buildEvents(){
 }
 const lineStart=(s,l)=>{const x=TL.ev.find(v=>v.si===s&&v.li===l);return x?x.t:0};
 const evAt=e=>{let i=0;for(let j=0;j<TL.ev.length;j++){if(TL.ev[j].t<=e+1e-6)i=j;else break}return i};
-const rawBeat=()=>(Date.now()-S.run)*S.bpm/60000-CI()+S.off;
+/* La hora de la sala es la del servidor: S.run viaja en esa hora, así el clic no depende del reloj de cada celular.
+   ckOff = hora del servidor − reloj de este aparato (0 hasta medirla) */
+let ckOff=0,ckRtt=0;
+const hora=()=>Date.now()+ckOff;
+const rawBeat=()=>(hora()-S.run)*S.bpm/60000-CI()+S.off;
 const curBeat=()=>{if(!S.run)return lineStart(S.pos.s,S.pos.l);const e=rawBeat();if(TL.loop&&e>0)return e%TL.loop;return Math.max(0,Math.min(TL.total,e))};
 function karaFrame(e,i){
   const v=TL.ev[i];if(!v||!$('#kCur'))return;
@@ -1099,7 +1103,7 @@ function lyricFrame(e){
   else if(S.run){scrollTo(0,y);TL.kline=-3}
   else{const k=Math.round(y);if(TL.kline!==k){TL.kline=k;scrollTo({top:y,behavior:reduce?'auto':'smooth'})}}
   let m=0;for(let j=0;j<It.length;j++){if(It[j].t<=e+1e-6)m=j;else break}
-  const inCount=S.run&&(Date.now()-S.run)<nb*60000/S.bpm,live=S.run&&!inCount&&!It[m].text;
+  const inCount=S.run&&(hora()-S.run)<nb*60000/S.bpm,live=S.run&&!inCount&&!It[m].text;
   const key=live?m+'|'+Math.floor((e-It[m].t)/nb):'idle'+m;
   if(key!==TL.icache){TL.icache=key;
     document.querySelectorAll('.ll.ins').forEach(p=>{const b=+p.dataset.bars,c=p.querySelector('.cn');if(c)c.textContent=`♪ Instrumental · ${b} ${b===1?'compás':'compases'}`;p.classList.remove('cnt')});
@@ -1253,7 +1257,7 @@ function markPos(scroll){
   if(el){el.classList.add('on');if(scroll)el.scrollIntoView({block:'center',behavior:reduce?'auto':'smooth'})}
 }
 function move(d){const a=flat();if(!a.length)return;let i=a.findIndex(([s,l])=>s===S.pos.s&&l===S.pos.l);i=Math.max(0,Math.min(a.length-1,(i<0?-1:i)+d));setPos(a[i][0],a[i][1])}
-function setPos(s,l,at){S.pos={s,l};if(S.run){S.off=at!=null?at:lineStart(s,l);S.run=Date.now()-CI()*60000/S.bpm;resetMetro()}touch();if(view==='sheet')markPos(true)}
+function setPos(s,l,at){S.pos={s,l};if(S.run){S.off=at!=null?at:lineStart(s,l);S.run=hora()-CI()*60000/S.bpm;resetMetro()}touch();if(view==='sheet')markPos(true)}
 function jumpTo(k){const v=TL.ev[k];if(v)setPos(v.si,v.li,v.t)}
 function touch(){S.t=Date.now();store.set('song',S.song);broadcast(true)}
 
@@ -1269,11 +1273,12 @@ function beatPos(j){const ci=CI(),nb=beatsOf();if(j<ci)return j%nb;let e=j-ci+S.
 let clkOff=null,latMs=clamp(+store.get('lat',0)||0,0,300);
 const resetMetro=()=>{lastSched=-1;lastShown=null;clkOff=null};
 function schedClicks(){
-  if(!S.run||!clickOn||!actx)return;
-  const now=Date.now();
-  if(clkOff==null)clkOff=actx.currentTime-now/1000;
+  if(!S.run||!clickOn||!actx||actx.state!=='running')return;
+  const now=hora(),off=actx.currentTime-Date.now()/1000;
+  // el audio y el reloj se van corriendo de a poco, y de golpe si el celular cortó el audio: se sigue la diferencia
+  if(clkOff==null||Math.abs(off-clkOff)>.06)clkOff=off;else clkOff+=(off-clkOff)*.02;
   const bl=60000/S.bpm,nb=beatsOf(),k=Math.floor((now-S.run)/bl);
-  for(let j=Math.max(lastSched+1,k,0);;j++){const at=S.run+j*bl-latMs;if(at-now>300)break;lastSched=j;if(at<now-20)continue;beep(Math.max(actx.currentTime,at/1000+clkOff),beatPos(j)===0)}
+  for(let j=Math.max(lastSched+1,k,0);;j++){const at=S.run+j*bl-latMs;if(at-now>300)break;lastSched=j;if(at<now-20)continue;beep(Math.max(actx.currentTime,(at-ckOff)/1000+clkOff),beatPos(j)===0)}
 }
 setInterval(schedClicks,25);
 function updateTransport(){
@@ -1286,7 +1291,7 @@ function updateTransport(){
 function beep(when,acc){const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=acc?1650:1050;g.gain.setValueAtTime(.0001,when);g.gain.exponentialRampToValueAtTime(acc?.6:.32,when+.002);g.gain.exponentialRampToValueAtTime(.0001,when+.06);o.connect(g).connect(actx.destination);o.start(when);o.stop(when+.08)}
 function tick(){
   if(S.run){
-    const now=Date.now(),bl=60000/S.bpm,nb=beatsOf(),k=Math.floor((now-S.run)/bl);
+    const now=hora(),bl=60000/S.bpm,nb=beatsOf(),k=Math.floor((now-S.run)/bl);
     if(k!==lastShown){lastShown=k;
       const dots=document.querySelectorAll('#beats i'),cnt=$('#count');
       const bpos=k>=0?beatPos(k):-1;dots.forEach((e,i)=>{e.className=i===bpos?'hit'+(i===0?' one':''):''});
@@ -1296,8 +1301,8 @@ function tick(){
   if(parsed&&TL.ev.length){
     const e=curBeat(),i=evAt(e),v=TL.ev[i];
     if(S.run&&v&&(v.si!==S.pos.s||v.li!==S.pos.l)){S.pos={s:v.si,l:v.li};if(view==='sheet')markPos(true)}
-    if(S.run&&e>=TL.total&&(Date.now()-S.run)>2000){
-      const late=Date.now()-(S.run+(CI()+TL.total-S.off)*60000/S.bpm);S.run=0;updateTransport();
+    if(S.run&&e>=TL.total&&(hora()-S.run)>2000){
+      const late=hora()-(S.run+(CI()+TL.total-S.off)*60000/S.bpm);S.run=0;updateTransport();
       if(late<5000)songEnd()} // si terminó hace rato (entró tarde a la sala) no se pasa de tema
     if(view==='tl')tlFrame(e,i);
   }
@@ -1926,10 +1931,59 @@ const packS=()=>({song:S.song,tr:S.tr,pos:S.pos,bpm:S.bpm,run:S.run,off:S.off,t:
 // cada aviso de presencia le cuesta una lectura a cada uno de la sala: con 2 minutos alcanza el plan gratis de Firebase
 const PRES_MS=120000,PRES_VE=300000; // cada cuánto se avisa, y hasta cuándo se cuenta a alguien que dejó de avisar
 const peerRef=()=>FB.doc(FB.db,'rooms',roomCode,'peers',uid);
-function beat(){if(room)store.set('sala',{c:roomCode,at:Date.now()});if(room&&FB)FB.setDoc(peerRef(),{i:inst,n:String(nick||'').slice(0,30),at:Date.now()}).catch(()=>{})}
+function beat(){if(room)store.set('sala',{c:roomCode,at:Date.now()});if(room&&FB)FB.setDoc(peerRef(),{i:inst,n:String(nick||'').slice(0,30),at:hora()}).catch(()=>{})}
+/* mide la hora del servidor: cada lectura trae la hora en que se hizo.
+   Las demoras (conexión nueva, señal floja) pasan casi todas ANTES de la lectura, así que se cuenta desde que llega
+   la respuesta: vale la más ajustada, más lo que tarda la vuelta (la mitad del viaje más corto, hasta 100 ms). */
+let ckBusy=null;
+const syncClock=n=>ckBusy||(ckBusy=syncClock2(n).catch(()=>{}).finally(()=>{ckBusy=null}));
+async function syncClock2(n){
+  const base='projects/'+FB.auth.app.options.projectId+'/databases/(default)/documents',tk=await FB.auth.currentUser.getIdToken();
+  let low=-Infinity,rtt=Infinity;
+  for(let i=0;i<n;i++){
+    const ab=new AbortController(),h=setTimeout(()=>ab.abort(),4000);
+    try{
+      const a=Date.now(),p=performance.now();
+      const r=await fetch('https://firestore.googleapis.com/v1/'+base+':batchGet',{method:'POST',signal:ab.signal,headers:{authorization:'Bearer '+tk},body:JSON.stringify({documents:[base+'/rooms/reloj'],mask:{fieldPaths:['at']}})});
+      const d=performance.now()-p,b=Date.now(),t=Date.parse((await r.json())[0].readTime);
+      if(!Number.isFinite(t)||Math.abs(b-a-d)>50)continue; // si el celular se durmió o cambió la hora en el medio, no sirve
+      low=Math.max(low,t-b);rtt=Math.min(rtt,d);
+    }catch(e){}finally{clearTimeout(h)}
+  }
+  if(!Number.isFinite(low))return;
+  const d=low+Math.min(rtt/2,100)-ckOff;
+  if(ckRtt&&rtt>ckRtt*2&&d<0&&d>-rtt/2)return; // con la señal mucho peor que antes, queda la medición anterior
+  ckOff+=d;ckRtt=rtt;
+  if(S.run&&!room)S.run+=d; // tocando solo, el tema sigue donde iba
+}
+let ckJump=Date.now()-performance.now(),ckN=0;
+setInterval(()=>{
+  const j=Date.now()-performance.now(),jump=Math.abs(j-ckJump)>30;ckJump=j;
+  if(room&&FB&&!document.hidden&&(jump||++ckN%60===0))syncClock(jump?4:3); // cada 5 minutos, o si cambió la hora del celular
+},5000);
+/* pantalla prendida mientras se está en la sala */
+let wl=null,wlBusy=false;
+async function keepAwake(){
+  const want=!!room&&!document.hidden;
+  if(wlBusy||!navigator.wakeLock||want===!!wl)return;
+  wlBusy=true;
+  try{if(want){const w=await navigator.wakeLock.request('screen');wl=w;w.addEventListener('release',()=>{if(wl===w)wl=null})}else{const w=wl;wl=null;await w.release()}}catch(e){}
+  wlBusy=false;
+}
+setInterval(keepAwake,2000);
+const wakeAudio=()=>{if(actx&&actx.state!=='running'&&actx.state!=='closed')actx.resume().catch(()=>{})};
+/* al volver de la pantalla bloqueada u otra app: hora, audio y conexión nuevos, sin esperar a que se note el corte */
+let hidAt=0;
+async function comeBack(){
+  const away=hidAt?Date.now()-hidAt:0;hidAt=0;
+  wakeAudio();keepAwake();beat();
+  if(!room||!FB)return;
+  if(away>10000){try{await FB.disableNetwork(FB.db)}catch(e){}FB.enableNetwork(FB.db).catch(()=>{})}
+  syncClock(4);
+}
 function broadcast(lead){
   if(!room||!FB)return;
-  if(lead)FB.setDoc(FB.doc(FB.db,'rooms',roomCode),{s:packS(),at:Date.now()},{merge:true}).catch(()=>{});
+  if(lead)FB.setDoc(FB.doc(FB.db,'rooms',roomCode),{s:packS(),at:hora()},{merge:true}).catch(()=>{});
   else beat();
 }
 function adopt(s){
@@ -1964,13 +2018,13 @@ const rmRef=()=>FB.doc(FB.db,'rooms',roomCode);
 // patch: {id:tema} para sumar o cambiar, {id:null} para sacar
 function qPatch(patch){
   if(room&&FB){const q={};for(const k in patch)q[k]=patch[k]===null?FB.deleteField():patch[k];
-    return FB.setDoc(rmRef(),{q,at:Date.now()},{merge:true}).then(()=>true,()=>{qMsg('No se pudo cambiar la lista. Revisá tu conexión.');return false})}
+    return FB.setDoc(rmRef(),{q,at:hora()},{merge:true}).then(()=>true,()=>{qMsg('No se pudo cambiar la lista. Revisá tu conexión.');return false})}
   for(const k in patch){if(patch[k]===null)delete Q[k];else Q[k]={...Q[k],...patch[k]}}
   store.set('q',Q);renderQ();return Promise.resolve(true);
 }
 const QMAX=200;
 function qAdd(items){
-  const L=qList();let o=Math.max(Date.now(),L.length?L[L.length-1].o+1:0)+Math.random();const patch={};
+  const L=qList();let o=Math.max(hora(),L.length?L[L.length-1].o+1:0)+Math.random();const patch={};
   items.slice(0,Math.max(0,QMAX-L.length)).forEach(x=>{patch['q'+rid()]={s:x.s,t:String(x.t||'').slice(0,120),a:String(x.a||'').slice(0,120),by:String(nick||'').slice(0,30),o:o++}});
   return Object.keys(patch).length?qPatch(patch):Promise.resolve(false);
 }
@@ -1992,7 +2046,7 @@ const qAt=x=>{S.qi=x?x.id:'';S.qo=x?x.o:0;if(!room){store.set('qi',S.qi);store.s
 function qPlay(x,go){
   const s=x&&findSong(x.s);if(!s)return false;
   loadSong(s);qAt(x);render();
-  if(go){S.off=lineStart(S.pos.s,S.pos.l);S.run=Date.now()+2500} // margen para que llegue a todos antes de la cuenta
+  if(go){S.off=lineStart(S.pos.s,S.pos.l);S.run=hora()+2500} // margen para que llegue a todos antes de la cuenta
   resetMetro();touch();updateTransport();renderQ();scrollTo(0,0);return true;
 }
 // terminó el tema: en una sala lo pasa uno solo; si ese no responde (pantalla apagada), sigue el próximo
@@ -2000,11 +2054,11 @@ function songEnd(){
   const c=qCur(),on=c&&(findSong(c.s)||{}).id===S.song;
   if(!on&&!room)return; // practicando solo un tema fuera de la lista: no se salta a otro
   if(!qNextItem())return;
-  const t0=S.t,ids=room?lastPeers.filter(p=>Date.now()-(+p.at||0)<PRES_VE).map(p=>p.id).concat(uid).filter((v,i,a)=>a.indexOf(v)===i).sort():[uid];
+  const t0=S.t,ids=room?lastPeers.filter(p=>hora()-(+p.at||0)<PRES_VE).map(p=>p.id).concat(uid).filter((v,i,a)=>a.indexOf(v)===i).sort():[uid];
   setTimeout(()=>{if(S.t===t0&&!S.run)qPlay(qNextItem(),qAuto)},ids.indexOf(uid)*1500);
 }
 function setQAuto(v){
-  if(room&&FB)FB.setDoc(rmRef(),{qa:v,at:Date.now()},{merge:true}).catch(()=>qMsg('No se pudo cambiar. Revisá tu conexión.'));
+  if(room&&FB)FB.setDoc(rmRef(),{qa:v,at:hora()},{merge:true}).catch(()=>qMsg('No se pudo cambiar. Revisá tu conexión.'));
   else{qAuto=v;store.set('qa',v);renderQ()}
 }
 function qRoomIn(d){Q=d.q&&typeof d.q==='object'?d.q:{};qAuto=!!d.qa;renderQ()}
@@ -2066,9 +2120,9 @@ function roomName(c){const m=/^([a-z]+)(\d)$/.exec(c);return ROOMN[c]||(m&&ROOMN
 const ROOM_MS=12*3600e3; // sin movimiento en 12 horas, la sala se da por cerrada y su nombre queda libre
 async function roomAlive(ref,snap){
   if(!snap.exists())return false;
-  if(Date.now()-(+snap.data().at||0)<ROOM_MS)return true;
+  if(hora()-(+snap.data().at||0)<ROOM_MS)return true;
   const ps=await FB.getDocs(FB.collection(FB.db,'rooms',ref.id,'peers'));
-  return ps.docs.some(p=>Date.now()-(+p.data().at||0)<ROOM_MS);
+  return ps.docs.some(p=>hora()-(+p.data().at||0)<ROOM_MS);
 }
 async function freeRoom(){
   const mix=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
@@ -2092,20 +2146,22 @@ async function joinRoom2(code,mode){
   nick=$('#nickIn').value.trim().slice(0,30);store.set('nick',nick);
   roomMsg(mode==='create'?'Creando la sala…':'Entrando…');
   try{
+    await inTime(syncClock(5),6000).catch(()=>{}); // si no se pudo medir, se entra igual y se vuelve a probar después
     if(mode==='create')code=await inTime(freeRoom(),25000);
     const rref=FB.doc(FB.db,'rooms',code),snap=await inTime(FB.getDoc(rref).catch(async e=>{if(e&&e.code!=='unavailable')throw e;await new Promise(k=>setTimeout(k,1500));return FB.getDoc(rref)}),25000),cur=mode!=='create'&&snap.exists()&&snap.data().s;
     if(mode==='join'&&!await inTime(roomAlive(rref,snap),20000)){roomMsg(`No encontré ninguna sala abierta que se llame «${ROOMN[code]?roomName(code):typed}». Fijate cómo está escrito, o creá una nueva.`);return}
     await leaveRoom(true);
     const mine=Object.fromEntries(Object.entries(Q).filter(([,v])=>v&&!String(v.s).startsWith('lc-')).map(([k,v])=>[k,{...v,by:nick}]));
     roomCode=code;room={code};
-    if(!cur||!Number.isFinite(+cur.t)){S.t=Date.now();await inTime(FB.setDoc(rref,{s:packS(),q:mine,qa:qAuto,at:Date.now()}),20000);qRoomIn({q:mine,qa:qAuto})} // sala nueva: arranca con la lista del que la crea
+    if(!cur||!Number.isFinite(+cur.t)){S.t=Date.now();await inTime(FB.setDoc(rref,{s:packS(),q:mine,qa:qAuto,at:hora()}),20000);qRoomIn({q:mine,qa:qAuto})} // sala nueva: arranca con la lista del que la crea
     else{qRoomIn(snap.data());adopt(cur)}
     // con los cambios de metadatos: si llega algo de otro mientras se guarda un cambio propio, se toma apenas termina
     roomUnsub=FB.onSnapshot(rref,{includeMetadataChanges:true},d=>{
       if(d.exists())qRoomIn(d.data());
       if(d.metadata.hasPendingWrites||!d.exists())return;
       const s=d.data().s;if(s&&typeof s==='object'&&Number.isFinite(+s.t)&&+s.t!==S.t)adopt(s);
-    },()=>roomMsg('Se cortó la conexión con la sala.'));
+    },()=>{roomMsg('Se cortó la conexión con la sala. Volviendo a entrar…');
+      setTimeout(()=>{if(room&&roomCode===code)leaveRoom(true).then(rejoin)},3000)});
     peersUnsub=FB.onSnapshot(FB.collection(FB.db,'rooms',code,'peers'),qs=>{lastPeers=qs.docs.map(x=>({id:x.id,...x.data()}));renderRoom()},()=>{});
     beat();hbTimer=setInterval(beat,PRES_MS);
     back='';store.set('sala',{c:code,at:Date.now()});roomMsg('');renderRoom();
@@ -2120,8 +2176,8 @@ async function leaveRoom(quiet){
 }
 addEventListener('pagehide',()=>{if(room&&FB)FB.deleteDoc(peerRef()).catch(()=>{})});
 // al volver de la pantalla bloqueada u otra app
-addEventListener('pageshow',e=>{if(e.persisted)beat()});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)beat()});
+addEventListener('pageshow',e=>{if(e.persisted)comeBack()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)hidAt=Date.now();else comeBack()});
 /* si el celular recarga la página, se vuelve solo a la sala (hasta 3 horas después) */
 let back='';
 async function rejoin(){
@@ -2168,7 +2224,7 @@ async function admFromLink(){
 addEventListener('hashchange',admFromLink);
 const roomMsg=t=>{$('#roomMsg').textContent=t};
 function renderRoom(){
-  const now=Date.now(),ps=lastPeers.filter(p=>now-(+p.at||0)<PRES_VE||p.id===uid);
+  const now=hora(),ps=lastPeers.filter(p=>now-(+p.at||0)<PRES_VE||p.id===uid);
   const lbl=room?`${roomName(roomCode)} · ${Math.max(1,ps.length)}`:'';
   for(const [id,off] of [['#roomBtn','Sala'],['#hRoom','']]){const b=$(id);b.classList.toggle('on',!!room);b.textContent=room?lbl:back?`Volviendo a ${roomName(back)}…`:off}
   $('#hRoom').hidden=!room&&!back; // sin sala se entra desde la sección Sala
@@ -2237,14 +2293,14 @@ function jamGo(){
   if(!clickOn)act('click'); // el jam es con clic
   if(jamOn()){
     // sigue sonando: el cambio entra justo en el 1 de la próxima vuelta, sin cortar el pulso
-    const e=rawBeat(),left=TL.loop-(e%TL.loop),tB=Date.now()+left*60000/S.bpm;
+    const e=rawBeat(),left=TL.loop-(e%TL.loop),tB=hora()+left*60000/S.bpm;
     $('#jamPend').hidden=false;$('#jamPend').textContent='Entra al terminar esta vuelta.';
     jamT=setTimeout(()=>{jamT=0;$('#jamPend').hidden=true;JAM={p,b};store.set('jam',JAM);S.bpm=bpm;
-      S.pos={s:0,l:0};S.off=0;S.run=tB-CI()*60000/S.bpm;resetMetro();render();touch();jamPrev()},Math.max(0,tB-Date.now()-40));
+      S.pos={s:0,l:0};S.off=0;S.run=tB-CI()*60000/S.bpm;resetMetro();render();touch();jamPrev()},Math.max(0,tB-hora()-40));
     jamPrev();return}
   JAM={p,b};store.set('jam',JAM);
   S.song='jam';S.skip=[];S.tr=0;S.pos={s:0,l:0};S.off=0;S.bpm=bpm;S.qi='';S.qo=0;
-  render();S.run=Date.now()+700;resetMetro();touch();updateTransport();hideAll();showHome(false);scrollTo(0,0);
+  render();S.run=hora()+700;resetMetro();touch();updateTransport();hideAll();showHome(false);scrollTo(0,0);
 }
 function act(a,el){
   switch(a){
@@ -2276,12 +2332,12 @@ function act(a,el){
     case'tr-':case'tr+':{let t=S.tr+(a==='tr+'?1:-1);if(t>11)t-=12;if(t<-11)t+=12;S.tr=t;touch();render();break}
     case'capo-':case'capo+':capo=clamp(capo+(a==='capo+'?1:-1),0,9);store.set('capo',capo);render();break;
     case'fs-':case'fs+':fs=clamp(fs+(a==='fs+'?2:-2),14,34);store.set('fs',fs);document.documentElement.style.setProperty('--fs',fs+'px');$('#fsLbl').textContent=fs;break;
-    case'bpm-':case'bpm+':{const e=S.run?Math.floor(curBeat()):0;S.bpm=clamp(S.bpm+(a==='bpm+'?1:-1),30,260);store.set('bpm.'+S.song,S.bpm);if(S.run){S.off=e;S.run=Date.now()-CI()*60000/S.bpm}resetMetro();touch();updateTransport();if(!S.run)render();break}
+    case'bpm-':case'bpm+':{const e=S.run?Math.floor(curBeat()):0;S.bpm=clamp(S.bpm+(a==='bpm+'?1:-1),30,260);store.set('bpm.'+S.song,S.bpm);if(S.run){S.off=e;S.run=hora()-CI()*60000/S.bpm}resetMetro();touch();updateTransport();if(!S.run)render();break}
     case'tap':{const n=Date.now();taps=taps.filter(t=>n-t<2200).slice(-7);taps.push(n);
       if(taps.length>=3){const iv=(taps[taps.length-1]-taps[0])/(taps.length-1),e=S.run?Math.floor(curBeat()):0;
-        S.bpm=clamp(Math.round(60000/iv),30,260);store.set('bpm.'+S.song,S.bpm);if(S.run){S.off=e;S.run=Date.now()-CI()*60000/S.bpm}resetMetro();touch();updateTransport();if(!S.run)render()}
+        S.bpm=clamp(Math.round(60000/iv),30,260);store.set('bpm.'+S.song,S.bpm);if(S.run){S.off=e;S.run=hora()-CI()*60000/S.bpm}resetMetro();touch();updateTransport();if(!S.run)render()}
       $('#tapLbl').textContent=taps.length<3?'tap '+'•'.repeat(taps.length):'bpm · tap';break}
-    case'play':if(S.run)S.run=0;else{S.off=lineStart(S.pos.s,S.pos.l);S.run=Date.now()+700}resetMetro();touch();updateTransport();break;
+    case'play':if(S.run)S.run=0;else{S.off=lineStart(S.pos.s,S.pos.l);S.run=hora()+700}resetMetro();touch();updateTransport();break;
     case'view':view=el.dataset.v||(view==='tl'?'sheet':'tl');store.set('view',view);render();if(view==='sheet')markPos(true);break;
     case'click':
       clickOn=!clickOn;
@@ -2354,7 +2410,7 @@ $('#hq').addEventListener('input',renderHome);
 $('#jamP').addEventListener('input',jamPrev);
 $('#tnSet').addEventListener('change',e=>{if(tunInst==='vientos'){tunHorn=e.target.value;store.set('tun.h',tunHorn)}else{tunSet[tunInst]=+e.target.value;store.set('tun.s',tunSet);tunDone={}}tunCur=-1;renderTun()});
 $('#tnA4').addEventListener('change',e=>{a4=clamp(+e.target.value||440,430,450);store.set('tun.a4',a4);tunSm=null;tunHist=[];renderTun()});
-document.addEventListener('pointerdown',()=>{if(actx&&actx.state==='suspended')actx.resume().catch(()=>{})});
+document.addEventListener('pointerdown',wakeAudio);
 $('#jamLat').addEventListener('input',e=>{latMs=clamp(+e.target.value||0,0,300);store.set('lat',latMs);$('#jamLatV').textContent=latMs;resetMetro()});
 $('#edForm').addEventListener('submit',saveSong);
 $('#codeIn').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();act('join')}});
@@ -2402,7 +2458,7 @@ const load=async x=>{for(let n=0;;n++){
   try{return await import(V+x+'.js'+(n&&x!=='app'?'?r='+n:''))} // con otra dirección, porque algunos navegadores recuerdan la falla
   catch(e){dispatchEvent(new CustomEvent('skfberr',{detail:'no se pudo cargar'}));await new Promise(k=>setTimeout(k,Math.min(1000*2**n,15000)))}
 }};
-const [{initializeApp},{getAuth,signInAnonymously},{initializeFirestore,doc,getDoc,getDocs,setDoc,deleteDoc,deleteField,collection,onSnapshot}]=await Promise.all(['app','auth','firestore'].map(load));
+const [{initializeApp},{getAuth,signInAnonymously},{initializeFirestore,doc,getDoc,getDocs,setDoc,deleteDoc,deleteField,collection,onSnapshot,disableNetwork,enableNetwork}]=await Promise.all(['app','auth','firestore'].map(load));
 const app=initializeApp({
   apiKey:"AIzaSyAZDT-HQphVbe7l5QjiV_wdiB-eH5kOEIM",
   authDomain:"skore-1d458.firebaseapp.com",
@@ -2411,7 +2467,7 @@ const app=initializeApp({
   messagingSenderId:"18960030327",
   appId:"1:18960030327:web:cf5af2fae73e29a086c472"
 });
-window.SKFB={auth:getAuth(app),db:initializeFirestore(app,{}),signInAnonymously,doc,getDoc,getDocs,setDoc,deleteDoc,deleteField,collection,onSnapshot};
+window.SKFB={auth:getAuth(app),db:initializeFirestore(app,{}),signInAnonymously,doc,getDoc,getDocs,setDoc,deleteDoc,deleteField,collection,onSnapshot,disableNetwork,enableNetwork};
 dispatchEvent(new Event('skfb'));
 </script>
 </body>
