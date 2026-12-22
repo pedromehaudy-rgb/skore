@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Skore · Uso y fallas</title>
+<meta name="theme-color" content="#f7fbff">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f7fbff,#0b1626);--panel:light-dark(#ffffff,#13223a);--ink:light-dark(#0b2545,#eaf2fb);--mute:light-dark(#4f6078,#9db1c9);--line:light-dark(#d6e6f5,#24395a);--ch:light-dark(#2a6fb5,#8cc0f0);--live:light-dark(#f2a900,#f2b51e);--glow:light-dark(#fff6dc,#2a2510);--cel:#74acdf;--fs:19px}
+*{box-sizing:border-box;min-width:0}
+body{margin:0 auto;max-width:720px;padding:16px;background:var(--bg);color:var(--ink);font:16px/1.45 "Atkinson Hyperlegible",system-ui,sans-serif}
+:where([hidden]){display:none!important}
+h1,h2{font-family:"Barlow Condensed",sans-serif;line-height:1.1}h1{font-size:30px;margin:0 0 4px}h2{font-size:23px;margin:28px 0 10px}
+p{margin:0 0 10px}.st{color:var(--mute);font-size:14px;overflow-wrap:anywhere}a{color:var(--ch)}
+button,input{font:inherit;color:inherit;min-height:44px;border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:0 12px}
+input{width:100%;margin-bottom:10px}button{cursor:pointer}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.nums b{display:block;font:700 40px/1 "Barlow Condensed",sans-serif;color:var(--ch)}
+.av{margin-bottom:10px}.av .t{white-space:pre-wrap;overflow-wrap:anywhere}
+table{width:100%;border-collapse:collapse}th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums}th{font-size:14px;color:var(--mute)}th:first-child,td:first-child{text-align:left}
+</style>
+</head>
+<body>
+<p><a href="./">‹ Skore</a></p>
+<h1>Uso y fallas</h1>
+<p class="st" id="msg" role="status">Cargando…</p>
+<form id="llave" hidden>
+  <p>Este dispositivo todavía no está habilitado para ver esto. Pegá tu clave una sola vez.</p>
+  <input id="clave" type="password" autocomplete="off" aria-label="Clave"><button>Habilitar</button>
+</form>
+<main id="ver" hidden>
+  <h2>Últimos 30 días</h2>
+  <div class="nums" id="nums"></div>
+  <h2>Fallas avisadas</h2>
+  <div id="avs"></div>
+  <h2>Día por día</h2>
+  <table><thead><tr><th>Día</th><th>Celulares</th><th>Salas</th><th>Personas por sala</th></tr></thead><tbody id="dias"></tbody></table>
+  <p class="st" style="margin-top:12px">Se cuentan las salas con dos personas o más. El día cambia a las 6 de la mañana. Los iPhone pueden borrar el número de alguien que no abre Skore por una semana, así que los que vuelven pueden ser más.</p>
+</main>
+<script type="module">
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const V='https://www.gstatic.com/firebasejs/10.12.2/firebase-';
+const coma=n=>n.toFixed(1).replace('.',',').replace(',0','');
+let F,db,uid;
+const local=ms=>{const d=new Date(ms);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+async function cargar(){
+  $('#msg').textContent='Cargando…';
+  const desde=local(Date.now()-6*3600e3-29*864e5);
+  let uso,avs;
+  try{[uso,avs]=(await Promise.all([F.getDocs(F.query(F.collection(db,'uso'),F.where('d','>=',desde))),F.getDocs(F.query(F.collection(db,'avisos'),F.orderBy('at','desc'),F.limit(100)))])).map(s=>s.docs.map(d=>({id:d.id,...d.data()})))}
+  catch(e){
+    if(e.code==='permission-denied'){$('#msg').textContent='';$('#llave').hidden=false}
+    else $('#msg').textContent='No se pudo cargar ('+(e.code||e.message)+'). Revisá la conexión y recargá.';
+    return}
+  $('#msg').textContent='';$('#llave').hidden=true;$('#ver').hidden=false;
+  const dias={},gente={};
+  for(const x of uso){const D=dias[x.d]=dias[x.d]||{c:new Set(),s:{}};D.c.add(x.u);(gente[x.u]=gente[x.u]||new Set()).add(x.d);
+    for(const [k,n] of Object.entries(x.r||{}))if(Number.isFinite(n))D.s[k]=Math.max(D.s[k]||0,n)}
+  const salas=D=>Object.values(D.s).filter(n=>n>1),prom=a=>a.length?coma(a.reduce((x,y)=>x+y,0)/a.length):'–';
+  const todas=Object.values(dias).flatMap(salas),us=Object.values(gente);
+  $('#nums').innerHTML=[[todas.length,'salas'],[prom(todas),'personas por sala'],[us.length,'celulares o compus'],[us.filter(s=>s.size>1).length,'volvieron otro día']].map(([n,t])=>`<div class="box"><b>${n}</b>${t}</div>`).join('');
+  $('#dias').innerHTML=Object.keys(dias).sort().reverse().map(d=>{const a=salas(dias[d]);return `<tr><td>${esc(d.split('-').reverse().slice(0,2).join('/'))}</td><td>${dias[d].c.size}</td><td>${a.length}</td><td>${prom(a)}</td></tr>`}).join('')||'<tr><td colspan="4">Todavía no hay datos.</td></tr>';
+  $('#avs').innerHTML=avs.map(a=>`<div class="box av"><p class="t">${esc(a.t)}</p><p class="st">${esc(new Date(+a.at).toLocaleString('es-AR',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'}))} · ${esc(a.v)}${a.e?'<br>Último error: '+esc(a.e):''}<br>${esc(a.n)}</p><button data-id="${esc(a.id)}">Resuelta, borrar</button></div>`).join('')||'<p>Nadie avisó ninguna falla.</p>';
+}
+$('#avs').onclick=async e=>{const b=e.target.closest('button');if(!b)return;
+  if(!b.dataset.ok){b.dataset.ok=1;b.textContent='Tocá otra vez para borrar';return}
+  b.disabled=true;try{await F.deleteDoc(F.doc(db,'avisos',b.dataset.id));b.closest('.av').remove()}catch(x){b.disabled=false;b.textContent='No se pudo borrar. Probá de nuevo'}};
+$('#llave').onsubmit=async e=>{e.preventDefault();const c=$('#clave').value.trim();if(!c)return;
+  $('#msg').textContent='Probando…';
+  try{await F.setDoc(F.doc(db,'admins',uid),{clave:c});$('#clave').value='';await cargar()}
+  catch(x){$('#msg').textContent=x.code==='permission-denied'?'Esa clave no es.':'No se pudo ('+(x.code||x.message)+').'}};
+try{
+  const [A,B,C]=await Promise.all(['app','auth','firestore'].map(x=>import(V+x+'.js')));F=C;
+  const app=A.initializeApp({
+    apiKey:"AIzaSyAZDT-HQphVbe7l5QjiV_wdiB-eH5kOEIM",
+    authDomain:"skore-1d458.firebaseapp.com",
+    projectId:"skore-1d458",
+    storageBucket:"skore-1d458.firebasestorage.app",
+    messagingSenderId:"18960030327",
+    appId:"1:18960030327:web:cf5af2fae73e29a086c472"
+  }),auth=B.getAuth(app);
+  await auth.authStateReady();if(!auth.currentUser)await B.signInAnonymously(auth); // la misma sesión que la app
+  uid=auth.currentUser.uid;db=C.getFirestore(app);await cargar();
+}catch(e){$('#msg').textContent='No se pudo conectar ('+(e.code||e.message)+'). Revisá la conexión y recargá.'}
+</script>
+</body>
+</html>

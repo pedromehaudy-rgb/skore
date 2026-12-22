@@ -370,6 +370,7 @@ label{display:block;font-size:14px;color:var(--mute);margin:12px 0 4px}
   <h3>Listas guardadas</h3>
   <div id="qSaved"></div></div></div>
       <button class="link danger" data-act="leave" id="leaveBtn" style="margin-top:20px" hidden>Salir de la sala</button>
+      <button class="link" data-act="bug" style="margin-top:20px">Avisar una falla</button>
     </div>
     <div class="pane" data-tab="jam" id="jamInPane" hidden><div id="jamBox"><h2>Jam</h2>
   <p class="help" style="margin-top:0">Escribí la progresión y la app la repite en loop. Cada uno la ve en su instrumento y, en una sala, todos escuchan el mismo clic.</p>
@@ -425,6 +426,17 @@ label{display:block;font-size:14px;color:var(--mute);margin:12px 0 4px}
   </div>
   <label>Vista</label>
   <div class="seg"><button data-act="view" data-v="tl" id="vTl">Línea de tiempo</button><button data-act="view" data-v="sheet" id="vSh">Hoja completa</button></div>
+  <button class="link" data-act="bug" style="margin-top:18px">Avisar una falla</button>
+</div></div>
+
+<div class="ov" id="ovBug"><div class="sheet" role="dialog" aria-label="Avisar una falla">
+  <button class="x" data-act="close">Cerrar</button>
+  <h2>Avisar una falla</h2>
+  <label for="bugIn">¿Qué pasó? ¿Qué estabas haciendo?</label>
+  <textarea id="bugIn" maxlength="2000" style="min-height:130px;font-family:inherit" placeholder="Ej.: toqué play y a mi amigo no le arrancó el tema"></textarea>
+  <p class="status">Se manda también qué navegador usás, en qué pantalla estabas y el último error de la app. Tu nombre no se manda.</p>
+  <button class="primary" data-act="bugsend" id="bugBtn" style="width:100%;min-height:50px;margin-top:12px">Mandar</button>
+  <p class="status" id="bugMsg" role="status"></p>
 </div></div>
 
 <div class="ov" id="ovSong"><div class="sheet" role="dialog" aria-label="El tema">
@@ -1903,6 +1915,8 @@ function applyLyrics(){
 /* ---------- sala ---------- */
 let FB=null,uid='',roomUnsub=null,peersUnsub=null,hbTimer=0,nick=store.get('nick','');
 const packS=()=>({song:S.song,tr:S.tr,pos:S.pos,bpm:S.bpm,run:S.run,off:S.off,t:S.t,skip:S.skip||[],qi:S.qi||'',qo:S.qo||0,jam:S.song==='jam'?{p:JAM.p,b:JAM.b}:null});
+// cada aviso de presencia le cuesta una lectura a cada uno de la sala: con 2 minutos alcanza el plan gratis de Firebase
+const PRES_MS=120000,PRES_VE=300000; // cada cuánto se avisa, y hasta cuándo se cuenta a alguien que dejó de avisar
 const peerRef=()=>FB.doc(FB.db,'rooms',roomCode,'peers',uid);
 function beat(){if(room)store.set('sala',{c:roomCode,at:Date.now()});if(room&&FB)FB.setDoc(peerRef(),{i:inst,n:String(nick||'').slice(0,30),at:Date.now()}).catch(()=>{})}
 function broadcast(lead){
@@ -1978,7 +1992,7 @@ function songEnd(){
   const c=qCur(),on=c&&(findSong(c.s)||{}).id===S.song;
   if(!on&&!room)return; // practicando solo un tema fuera de la lista: no se salta a otro
   if(!qNextItem())return;
-  const t0=S.t,ids=room?lastPeers.filter(p=>Date.now()-(+p.at||0)<70000).map(p=>p.id).concat(uid).filter((v,i,a)=>a.indexOf(v)===i).sort():[uid];
+  const t0=S.t,ids=room?lastPeers.filter(p=>Date.now()-(+p.at||0)<PRES_VE).map(p=>p.id).concat(uid).filter((v,i,a)=>a.indexOf(v)===i).sort():[uid];
   setTimeout(()=>{if(S.t===t0&&!S.run)qPlay(qNextItem(),qAuto)},ids.indexOf(uid)*1500);
 }
 function setQAuto(v){
@@ -2076,7 +2090,7 @@ async function joinRoom2(code,mode){
       const s=d.data().s;if(s&&typeof s==='object'&&Number.isFinite(+s.t)&&+s.t!==S.t)adopt(s);
     },()=>roomMsg('Se cortó la conexión con la sala.'));
     peersUnsub=FB.onSnapshot(FB.collection(FB.db,'rooms',code,'peers'),qs=>{lastPeers=qs.docs.map(x=>({id:x.id,...x.data()}));renderRoom()},()=>{});
-    beat();hbTimer=setInterval(beat,20000);
+    beat();hbTimer=setInterval(beat,PRES_MS);
     back='';store.set('sala',{c:code,at:Date.now()});roomMsg('');renderRoom();
   }catch(e){room=null;roomMsg('No se pudo entrar a la sala ('+String(e&&(e.code||e.message)||'error').slice(0,60)+'). Probá de nuevo en un rato.');renderRoom()}
 }
@@ -2125,7 +2139,7 @@ async function joinFromLink(){
 addEventListener('hashchange',joinFromLink);
 const roomMsg=t=>{$('#roomMsg').textContent=t};
 function renderRoom(){
-  const now=Date.now(),ps=lastPeers.filter(p=>now-(+p.at||0)<70000||p.id===uid);
+  const now=Date.now(),ps=lastPeers.filter(p=>now-(+p.at||0)<PRES_VE||p.id===uid);
   const lbl=room?`${roomName(roomCode)} · ${Math.max(1,ps.length)}`:'';
   for(const [id,off] of [['#roomBtn','Sala'],['#hRoom','']]){const b=$(id);b.classList.toggle('on',!!room);b.textContent=room?lbl:back?`Volviendo a ${roomName(back)}…`:off}
   $('#hRoom').hidden=!room&&!back; // sin sala se entra desde la sección Sala
@@ -2133,11 +2147,44 @@ function renderRoom(){
   $('#songSub').textContent=room?'Cambia para todos los de la sala.':'Tono, tempo y partes.';
   $('#status').textContent='Para moverte por el tema, tocá un acorde o usá las flechas (sirve un pedal Bluetooth).';
   if(!room){$('#peers').innerHTML='';return}
-  $('#codeLbl').textContent=roomName(roomCode);renderQR();
+  $('#codeLbl').textContent=roomName(roomCode);renderQR();uso(Math.max(1,ps.length));
   const list=ps.length?ps:[{id:uid,i:inst}];
 $('#peers').innerHTML=list.map(p=>`<span class="peer"><b>${esc(p.id===uid?'Vos':(p.n||'Alguien'))}</b> · ${esc(INAME[p.i]||'—')}</span>`).join('');
 }
 setInterval(()=>{if(room)renderRoom()},30000);
+
+/* ---------- uso y fallas ----------
+   uso/{día_uid}: un documento por celular y por día, con cuántos hubo como máximo en cada sala. Sin nombres ni temas.
+   avisos/{id}: lo que escribe la gente cuando algo falla. Las dos colecciones las lee solo Pedro, en uso.html. */
+let usoT=0,usoNo=false,ultErr='';
+const usoDia=()=>{const d=new Date(Date.now()-6*3600e3);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}; // el día cambia a las 6 de la mañana, así una noche larga cuenta una vez
+function uso(n){
+  if(!FB||!uid||usoNo||!/\.github\.io$/.test(location.hostname))return; // las copias de prueba no cuentan
+  const d=usoDia();let U=store.get('uso',null);
+  if(!U||U.d!==d||U.u!==uid||!U.r)U={d,u:uid,r:{},ok:false};
+  if(n&&room&&n>(U.r[roomCode]||0)&&Object.keys(U.r).length<30){U.r[roomCode]=n;U.ok=false}
+  store.set('uso',U);
+  if(!U.ok&&!usoT)usoT=setTimeout(()=>{
+    const V=store.get('uso',null);if(!V){usoT=0;return}
+    FB.setDoc(FB.doc(FB.db,'uso',V.d+'_'+V.u),{d:V.d,u:V.u,r:V.r,at:Date.now()}).then(()=>{
+      const W=store.get('uso',null);if(W&&W.d===V.d&&JSON.stringify(W.r)===JSON.stringify(V.r))store.set('uso',{...W,ok:true});
+    },()=>{usoNo=true}).finally(()=>{usoT=0});
+  },5000);
+}
+addEventListener('error',e=>{if(e.message)ultErr=(e.message+' '+String(e.filename||'').split('/').pop()+':'+(e.lineno||0)).slice(0,400)});
+addEventListener('unhandledrejection',e=>{const x=e.reason;ultErr=String(x&&(x.code||x.message)||x).slice(0,400)});
+// los avisos quedan en el dispositivo hasta que el servidor los recibe: si la falla es la conexión, salen la próxima vez
+const bugPend=()=>{const a=store.get('avisos',[]);return Array.isArray(a)?a:[]};
+const bugFlush=()=>FB&&uid?Promise.all(bugPend().map(({id,...o})=>FB.setDoc(FB.doc(FB.db,'avisos',id),{...o,u:uid}).then(()=>{store.set('avisos',bugPend().filter(x=>x.id!==id))}))):Promise.reject({code:'sin conexión'});
+async function bugSend(){
+  const t=$('#bugIn').value.trim().slice(0,2000);if(!t){$('#bugMsg').textContent='Contá qué pasó, aunque sea en una línea.';return}
+  const id=Date.now()+'-'+Math.random().toString(36).slice(2,8);
+  store.set('avisos',[...bugPend(),{id,t,at:Date.now(),n:navigator.userAgent.slice(0,300),v:((inHome()?tab:'tocando, '+(view==='sheet'?'hoja':'línea de tiempo'))+(room?', en sala':'')+', '+innerWidth+'x'+innerHeight).slice(0,200),e:(ultErr||fbErr||'').slice(0,400)}].slice(-20));
+  $('#bugBtn').disabled=true;$('#bugMsg').textContent='Mandando…';
+  try{await inTime(bugFlush(),8000)}catch(e){}
+  $('#bugBtn').disabled=false;$('#bugIn').value='';
+  $('#bugMsg').textContent=bugPend().some(x=>x.id===id)?'Quedó guardado en este dispositivo. Se manda solo cuando vuelvas a abrir Skore con conexión.':'¡Gracias! Ya nos llegó.';
+}
 
 /* ---------- eventos ---------- */
 const show=id=>$(id).classList.add('show');
@@ -2186,6 +2233,8 @@ function act(a,el){
     case'tunref':refTone(+el.dataset.m);break;
     case'tunmic':tunStart();break;
     case'mine':show('#ovMine');break;
+    case'bug':hideAll();$('#bugMsg').textContent='';show('#ovBug');break;
+    case'bugsend':bugSend();break;
     case'song':renderRoom();show('#ovSong');break;
     case'part':{const i=+el.dataset.si,k=new Set((S.skip||[]).map(Number));k.has(i)?k.delete(i):k.add(i);S.skip=[...k].sort((a,b)=>a-b);store.set('skip.'+S.song,S.skip);
       if(S.run){S.run=0;resetMetro()}S.pos={s:0,l:0};vc();touch();render();break}
@@ -2312,7 +2361,7 @@ fbReady.then(async F=>{
     if(JSON.stringify(findSong(S.song)||null)!==before){vc();render()}
     renderLib();
   },()=>{clearTimeout(timer);$('#libNote').textContent='No se pudo leer la biblioteca compartida.'});
-  renderLib();renderRoom();
+  renderLib();renderRoom();uso(0);bugFlush().catch(()=>{});
 });
 rejoin();joinFromLink();
 }
