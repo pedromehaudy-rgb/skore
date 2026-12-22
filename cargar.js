@@ -9,7 +9,7 @@ const say=h=>{$('#msg').hidden=!h;$('#msg').innerHTML=h||''};
 const vidOf=u=>{const m=String(u).trim().match(/(?:youtu\.be\/|[?&]v=|\/(?:embed|shorts|live)\/)([\w-]{11})/)||String(u).trim().match(/^([\w-]{11})$/);return m?m[1]:''};
 // video de cada tema que ya estaba en la biblioteca (misma grabación, mismo largo)
 const VID={'5wlvw21o':'AHWFee9n0es','6uexmujy':'DArMVXIPMK4',c6857d5d:'C7jpvGaKVo8',ci8p5iyz:'WHF_PdQ6zIE',dh46aewy:'KvsC0FXhAwU',gq73v74c:'TX2vFXhFtNY',gte9875j:'EBOxcqE3l_4',mlahzdfz:'gSf-RRnuuYs',rja0l3f1:'34D7YSyKSDc',tcbidwne:'MVJl2xDrvsk',ucuf2zhk:'zQFkpx2EnD8',x6rp428l:'MlKFvEqXLxY'};
-const REDO=new Set(['ci8p5iyz','ucuf2zhk']); // cifrado que salió mal (Ojos Así, Octavo Día): se rehace con lo que se escuche
+const REDO=new Set(['ci8p5iyz','ucuf2zhk','c6857d5d']); // cifrado que salió mal (Ojos Así, Octavo Día, Sombra de Ti): se rehace con lo que se escuche
 let db=null,adm=false,lib=[],mode='new',items=[],busy=false,cancel=false,last=null;
 
 /* ---------- video ---------- */
@@ -165,6 +165,9 @@ async function finish(it,rec,bpm){
 // en los navegadores de Pedro quedan las mediciones de cada tema (sin audio), aunque la carga haya fallado: sirven para mejorar el detector
 const afina=()=>adm||!!store.get('afinar',0);
 async function medir(it,M,mas){if(afina())try{await SkoreMedidas.put(it.k||'v-'+it.v,M,{t:it.t,a:it.a,v:it.v,...mas});medBtn()}catch(e){console.error(e)}}
+// si este navegador ya escuchó bien ese video, el cifrado se rehace con las mediciones guardadas, sin volver a pasarlo
+const BUENA=Date.UTC(2026,11,22,15,10); // desde acá la escucha no pierde audio
+async function yaMedido(){try{for(const x of await SkoreMedidas.all()){const it=items.find(i=>i.redo&&i.k===x.k&&i.v===x.v&&x.at>BUENA);if(it){const M=DET.unpack(x);it.rec={M,dur:M.n/M.sr}}}}catch(e){console.error(e)}}
 async function medBtn(){const n=afina()?await SkoreMedidas.count().catch(()=>0):0;$('#med').hidden=!n;$('#medN').textContent=n}
 // las reglas dejan sumarle video a un tema que no tiene, pero cambiar lo demás solo a su dueño o a un dispositivo habilitado
 const puede=x=>adm||!!db&&x.u===db.uid;
@@ -173,8 +176,8 @@ const rid=()=>Math.random().toString(36).slice(2,10);
 /* ---------- pantalla ---------- */
 function ready(){const n=mode==='new'?(vidOf($('#lk').value)&&$('#ti').value.trim()?1:0):items.filter(x=>x.on&&x.v&&x.cls!=='ok').length;$('#go').disabled=busy||!n||!db;return n}
 function paint(){
-  $('#q').innerHTML=items.map((x,i)=>`<li class="${x.cls||''}${x.now?' on':''}">${mode==='set'&&x.cls!=='ok'&&!busy&&!x.lock?`<input type="checkbox" data-i="${i}" aria-label="Incluir ${esc(x.t)}"${x.on?' checked':''}>`:''}<span><b>${esc(x.t)}</b> <small>${esc(x.st||(x.lock?'falta habilitar este navegador':x.v?x.redo?'se rehace el cifrado y se le suma el video':'listo para escuchar':'falta el link'))}</small></span>${x.cls==='ok'?`<a class="lk" href="aprender.html?s=${E(x.k)}#tocar">Aprender</a>`:busy||x.lock?'':`<button class="ed" data-link="${i}">${x.v?'Cambiar video':'Poner link'}</button>`}</li>`).join('');
-  const n=ready();$('#go').textContent=mode==='new'?'Cargar todo':n===1?'Ponerle el video':`Empezar (${n} temas)`;
+  $('#q').innerHTML=items.map((x,i)=>`<li class="${x.cls||''}${x.now?' on':''}">${mode==='set'&&x.cls!=='ok'&&!busy&&!x.lock?`<input type="checkbox" data-i="${i}" aria-label="Incluir ${esc(x.t)}"${x.on?' checked':''}>`:''}<span><b>${esc(x.t)}</b> <small>${esc(x.st||(x.lock?'falta habilitar este navegador':x.rec?'ya se escuchó: se rehace el cifrado en un momento':x.v?x.redo?'se rehace el cifrado y se le suma el video':'listo para escuchar':'falta el link'))}</small></span>${x.cls==='ok'?`<a class="lk" href="aprender.html?s=${E(x.k)}#tocar">Aprender</a>`:busy||x.lock?'':`<button class="ed" data-link="${i}">${x.v?'Cambiar video':'Poner link'}</button>`}</li>`).join('');
+  const n=ready();$('#go').textContent=mode==='new'?'Cargar todo':n===1?(items.some(x=>x.on&&x.rec)?'Rehacer el cifrado':'Ponerle el video'):`Empezar (${n} temas)`;
 }
 async function run(){
   if(busy)return;say();$('#res').innerHTML='';
@@ -185,11 +188,11 @@ async function run(){
   busy=true;cancel=false;$('#go').hidden=true;$('#stop').hidden=false;$('#form').hidden=true;$('#perm').hidden=true;
   let err='';
   try{
-    await listen();$('#live').hidden=false;$('#q').hidden=false;
     const L=items.filter(x=>x.on&&x.v&&x.cls!=='ok');
-    for(let i=0;i<L.length;i++){const it=L[i];it.now=true;it.cls='';it.st='escuchando…';paint();$('#wh').textContent=(L.length>1?`Tema ${i+1} de ${L.length} · `:'')+'Escuchando «'+it.t+'». Podés usar otras pestañas, pero no cierres esta ni la silencies.';
+    if(L.some(x=>!x.rec))await listen();$('#live').hidden=false;$('#q').hidden=false;
+    for(let i=0;i<L.length;i++){const it=L[i];it.now=true;it.cls='';it.st=it.rec?'sacando los acordes…':'escuchando…';paint();$('#wh').textContent=it.rec?'Rehaciendo «'+it.t+'» con lo que ya se escuchó.':(L.length>1?`Tema ${i+1} de ${L.length} · `:'')+'Escuchando «'+it.t+'». Podés usar otras pestañas, pero no cierres esta ni la silencies.';
       try{
-        const rec=await record(it.v,(v,d,c)=>{$('#now').textContent=c||'—';$('#tm').textContent=fmt(v)+' / '+fmt(d);$('#pg').style.width=(d?v/d*100:0)+'%'});
+        const rec=it.rec||await record(it.v,(v,d,c)=>{$('#now').textContent=c||'—';$('#tm').textContent=fmt(v)+' / '+fmt(d);$('#pg').style.width=(d?v/d*100:0)+'%'});
         it.st='sacando los acordes…';$('#now').textContent='…';paint();await finish(it,rec);if(L.length===1)last={it,rec};
       }catch(e){if(e.stop)throw e;it.cls='bad';it.st=e.code==='permission-denied'?'la biblioteca no dejó guardarlo: este tema lo cargó otra persona':e.message}
       it.now=false;paint()}
@@ -208,7 +211,7 @@ $('#go').onclick=run;$('#stop').onclick=()=>{cancel=true};$('#form').onsubmit=e=
 $('#res').onclick=async e=>{const m=+(e.target.dataset||{}).bpm;if(!m||!last)return;e.target.disabled=true;e.target.textContent='Calculando…';try{await finish(last.it,last.rec,last.it.bpm*m);done();paint()}catch(x){say(esc(x.message))}};
 $('#q').onclick=e=>{const b=e.target.dataset||{};if(b.i!=null){items[+b.i].on=e.target.checked;paint()}else if(b.link!=null){const it=items[+b.link],li=e.target.closest('li');
   li.innerHTML=`<span><b>${esc(it.t)}</b><input aria-label="Link de YouTube de ${esc(it.t)}" placeholder="Pegá el link de YouTube"></span><button class="ed" type="button">Listo</button>`;const inp=li.querySelector('input');inp.focus();
-  li.querySelector('button').onclick=ev=>{ev.stopPropagation();const v=vidOf(inp.value);if(v){it.v=v;it.on=true;it.cls='';it.st=''}else if(inp.value.trim()){inp.value='';inp.placeholder='Ese link no es de un video de YouTube';return}paint()}}};
+  li.querySelector('button').onclick=ev=>{ev.stopPropagation();const v=vidOf(inp.value);if(v){if(v!==it.v)it.rec=null;it.v=v;it.on=true;it.cls='';it.st=''}else if(inp.value.trim()){inp.value='';inp.placeholder='Ese link no es de un video de YouTube';return}paint()}}};
 let lt=0;$('#lk').oninput=()=>{clearTimeout(lt);say();ready();lt=setTimeout(()=>{const v=vidOf($('#lk').value);if(v)player(v).then(meta).catch(e=>say(e.message))},300)};
 $('#ti').oninput=ready;$('#med').onclick=()=>SkoreMedidas.download();
 addEventListener('beforeunload',e=>{if(busy)e.preventDefault()});
@@ -221,6 +224,7 @@ addEventListener('beforeunload',e=>{if(busy)e.preventDefault()});
   try{db=await openDb();lib=await db.all();adm=await db.admin().catch(()=>false)}catch(e){console.error(e);say('No pude traer la biblioteca. Revisá la conexión y recargá la página.');return}
   if(mode==='set'){items=lib.filter(x=>k?x.k===k:!ytOk(x)).map(x=>({k:x.k,t:x.title,a:x.artist||'',v:VID[x.k]||'',on:!!VID[x.k],redo:REDO.has(x.k)&&!ytOk(x)})).map(x=>{const o=lib.find(y=>y.k===x.k);return (x.redo||o.yt)&&!puede(o)?{...x,on:false,lock:true}:x});
     const fuera=items.filter(x=>x.lock).map(x=>'«'+esc(x.t)+'»').join(' y ');if(fuera)say('Este navegador no está habilitado para corregir temas, así que por ahora queda sin pasar '+fuera+'. Abrí una vez acá el link «Habilitar este dispositivo» que te pasó Claude y recargá esta página. '+(items.some(x=>!x.lock)?'Los demás los podés pasar igual.':''));$('#q').hidden=false;if(!items.length)say('Ya están todos con su video.')}
+  if(mode==='set'){await yaMedido();if(items.some(x=>x.on)&&items.every(x=>x.rec||!x.on)){$('#perm').hidden=true;$('#intro').textContent='No hace falta volver a escucharlo: alcanza con tocar el botón.'}}
   paint();medBtn();
 })();
 if(/[?&]sktest/.test(location.search))window.__ck={finish,puede,get db(){return db},get adm(){return adm},get items(){return items},get last(){return last},CP};
