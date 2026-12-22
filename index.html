@@ -70,7 +70,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .sw[aria-pressed=true]{background:var(--ch)}.sw[aria-pressed=true]::after{transform:translateX(24px)}
 .home{position:fixed;inset:0;z-index:9;background:var(--bg);overflow:auto;padding:16px max(4vw,16px) 110px}
 .hwrap{max-width:720px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
-.hhead{display:flex;justify-content:space-between;align-items:center}.hhead .brand{font-size:36px}
+.hhead{min-height:44px;display:flex;justify-content:space-between;align-items:center}.hhead .brand{font-size:36px}
 .hwrap .band{margin-top:-6px;width:100%}
 .resume{display:flex;align-items:center;gap:14px;width:100%;text-align:left;border:0;border-radius:18px;background:#0b2545;color:#f7fbff;padding:16px;margin-bottom:18px}
 @media(prefers-color-scheme:dark){.resume{background:#1b3354}}
@@ -308,7 +308,7 @@ label{display:block;font-size:14px;color:var(--mute);margin:12px 0 4px}
 </style>
 <section class="home" id="home" aria-label="Inicio">
   <div class="hwrap">
-    <div class="hhead"><h1 class="brand">Skore<i>.</i></h1><button class="roombtn" id="hRoom" data-act="room">Entrar o crear una sala</button></div>
+    <div class="hhead"><h1 class="brand">Skore<i>.</i></h1><button class="roombtn" id="hRoom" data-act="room" hidden></button></div>
     <div class="band" aria-hidden="true"><i></i><svg width="24" height="24" viewBox="0 0 26 26"><g stroke="#f2a900" stroke-width="2" stroke-linecap="round"><path d="M13 1v4M13 21v4M1 13h4M21 13h4M4.5 4.5l2.8 2.8M18.7 18.7l2.8 2.8M4.5 21.5l2.8-2.8M18.7 7.3l2.8-2.8"/></g><circle cx="13" cy="13" r="5.5" fill="#f2a900"/></svg><i></i></div>
     <nav class="tabs" aria-label="Secciones"><button data-act="tab" data-v="canciones"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0a3 3 0 0 1 6 0M20 16a3 3 0 1 1-6 0a3 3 0 0 1 6 0"/></svg>Canciones</button><button data-act="tab" data-v="sala"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11a3.5 3.5 0 1 0 0-7a3.5 3.5 0 0 0 0 7M2 20c0-4 3-6 7-6s7 2 7 6M16 4.500a3.500 3.500 0 0 1 0 6M18.500 14.500c2.300 .8 3.500 2.700 3.500 5.500"/></svg>Sala</button><button data-act="tab" data-v="jam"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18V8M9 18V4M14 18v-7M19 18V6"/></svg>Jam</button><button data-act="tab" data-v="afinador"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17a9 9 0 0 1 18 0M12 17l4-6"/></svg>Afinador</button></nav>
     <button class="nowbtn" data-act="resume" id="hNow" hidden></button>
@@ -2600,8 +2600,8 @@ const roomMsg=t=>{$('#roomMsg').textContent=t};
 function renderRoom(){
   const now=Date.now(),ps=lastPeers.filter(p=>now-(+p.at||0)<70000||p.id===uid);
   const lbl=room?`${roomName(roomCode)} · ${Math.max(1,ps.length)}`:'';
-  for(const [id,off] of [['#roomBtn','Sala'],['#hRoom','Entrar o crear una sala']]){const b=$(id);b.classList.toggle('on',!!room);b.textContent=room?lbl:back?`Volviendo a ${roomName(back)}…`:off}
-  $('#hRoom').hidden=tab==='sala'&&!room&&!back;
+  for(const [id,off] of [['#roomBtn','Sala'],['#hRoom','']]){const b=$(id);b.classList.toggle('on',!!room);b.textContent=room?lbl:back?`Volviendo a ${roomName(back)}…`:off}
+  $('#hRoom').hidden=!room&&!back; // sin sala se entra desde la sección Sala
   $('#roomOff').hidden=!!room;$('#roomOn').hidden=$('#leaveBtn').hidden=!room;
   $('#songSub').textContent=room?'Cambia para todos los de la sala.':'Tono, tempo y partes.';
   $('#status').textContent='Para moverte por el tema, tocá un acorde o usá las flechas (sirve un pedal Bluetooth).';
