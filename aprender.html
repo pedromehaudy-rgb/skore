@@ -109,6 +109,19 @@ body.i-voz .voz{margin-top:4px;height:134px;overflow:hidden}.voz p{margin:0 0 4p
 #lq{width:100%;font:inherit;color:inherit;min-height:48px;border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:0 14px}
 .row2{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
 .abtn{display:inline-flex;align-items:center;min-height:48px;padding:0 18px;border-radius:12px;background:var(--ink);color:var(--bg);font-weight:700;text-decoration:none}.abtn.sec{background:var(--panel);color:var(--ch);border:1px solid var(--line)}
+.li{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line)}.li a{flex:1;border:0}.li .add{width:44px;padding:0;font-size:20px;flex:none}.li .add.ok{color:var(--ch);font-weight:700;border-color:var(--ch)}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:12px 14px;margin:0 0 14px}.box h2{margin:0}.box .sub{margin:2px 0 8px}
+.qi{display:flex;gap:4px;align-items:center;padding:4px 0;border-bottom:1px solid var(--line)}
+.qi .t{flex:1;text-align:left;border:0;background:none;padding:4px 6px;display:flex;gap:10px;align-items:center}.qi .t>i{flex:none;width:22px;text-align:center;font:700 18px/1 "Barlow Condensed",sans-serif;color:var(--mute)}
+.qi .t b{display:block;overflow-wrap:anywhere;line-height:1.25}.qi .t small{color:var(--mute);font-size:13px}.qi .sq{width:44px;padding:0;flex:none}.qi button:disabled{opacity:.35;cursor:default}
+.qi.on{background:var(--glow);box-shadow:inset 4px 0 0 var(--live);border-radius:8px}.qi.past .t{opacity:.55}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}.seg button{flex:1;border:0;border-radius:0;padding:0 8px}.seg button[aria-pressed=true]{background:var(--ch);color:var(--bg);font-weight:700}
+.lk{color:var(--ch);font-weight:700}
+.lab{display:block;color:var(--mute);font-size:14px;margin:12px 0 4px}.pri{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:700}
+.nx{display:flex;gap:8px}.nx #nxS{display:none}.nx button{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#lst[aria-expanded=true]{background:var(--ch);color:var(--bg);font-weight:700}
+.qp{padding:10px 14px}.verl .body:not(.opt2){display:none}
+@media(min-width:560px){.qp{grid-row:1;grid-column:2;padding:0 4px 0 0;height:202px;overflow-y:auto}.qp .qi{padding:0}}
+@media(max-width:559px){.bar>div{flex-wrap:wrap}.nx{order:-1;flex:0 0 100%}.nx #nxt{flex:1}.nx #nxS{display:inline}body{padding-bottom:calc(136px + env(safe-area-inset-bottom))}}
 .sinv>:not(.nov){display:none!important}.nov{grid-column:1/-1;padding:14px}
 .nodm .pconly{display:none}html:not(.nodm) .nopc{display:none}
 </style>
@@ -118,13 +131,14 @@ body.i-voz .voz{margin-top:4px;height:134px;overflow:hidden}.voz p{margin:0 0 4p
 <nav class="tabs"><div role="tablist"><button role="tab" data-tab="acordes" aria-selected="true">Acordes</button><button role="tab" data-tab="letra" aria-selected="false">Letra y acordes</button><button role="tab" data-tab="tocar" aria-selected="false">Tocar</button></div></nav></div>
 <div style="max-width:1080px;margin:0 auto;padding:0 14px"><p class="msg" id="msg" role="status" hidden></p></div>
 <section class="pane" id="p-acordes"><div id="chs"></div></section>
-<section class="pane" id="p-lista" hidden><input id="lq" type="search" placeholder="Buscar tema o artista" aria-label="Buscar tema"><div id="llist" class="llist"></div><div class="row2" id="ltop"></div></section>
+<section class="pane" id="p-lista" hidden><div class="box" id="qbox"></div><input id="lq" type="search" placeholder="Buscar tema o artista" aria-label="Buscar tema"><div id="llist" class="llist"></div><div class="row2" id="ltop"></div></section>
 <section class="pane" id="p-letra" hidden><div class="sheet" id="sheet"></div></section>
 <div class="pop" id="pop" role="status" hidden></div>
 <main class="wrap" id="p-tocar" hidden>
   <div id="nov" class="nov" hidden></div>
   <div class="stage"><div class="vid"><div id="yt"></div></div>
   <div class="tlb"><div class="lane" id="lane"><div class="ph"></div><div class="track" id="track"></div></div><p class="lyr" id="lyr"></p></div></div>
+  <div class="qp" id="qp" hidden></div>
   <div class="body">
     <div class="parts" id="parts" aria-label="Partes del tema"></div>
     <div class="stat"><span id="stL"></span><span id="stR"></span></div>
@@ -142,8 +156,9 @@ body.i-voz .voz{margin-top:4px;height:134px;overflow:hidden}.voz p{margin:0 0 4p
   <button class="play" id="play">▶ Tocar</button>
   <div class="sp" role="group" aria-label="Velocidad"><button data-sp="0.5">50%</button><button data-sp="0.75">75%</button><button data-sp="1">100%</button></div>
   <button id="loop" aria-pressed="false">Repetir</button>
+  <div class="nx"><button id="lst" aria-expanded="false" aria-controls="qp">Lista</button><button id="nxt" hidden>Siguiente<span id="nxS"></span> ›</button></div>
 </div></div>
-<script src="teoria.js?v=5"></script>
+<script src="teoria.js?v=6"></script>
 <script src="sync.js?v=2"></script>
 <script>
 {
@@ -161,11 +176,12 @@ function toSec(b){const n=BT.length;let i=0;while(i<n-2&&BT[i+1][0]<=b)i++;const
 function toBeat(s){const n=BT.length;let i=0;while(i<n-2&&BT[i+1][1]<=s)i++;const [b0,s0]=BT[i],[b1,s1]=BT[i+1];return b0+(s-s0)*(b1-b0)/(s1-s0)}
 
 /* ---------- reproductor ---------- */
-let P=null,ready=false,playing=false,rate=1,nud=clamp(store.get('ap.nud',0),-20,20),loop=false,lpi=0,aT=0,aP=0,lastT=-1,hold=0;
+let P=null,ready=false,playing=false,rate=1,nud=clamp(store.get('ap.nud',0),-20,20),loop=false,lpi=0,aT=0,aP=0,lastT=-1,hold=0,sw='';
 const say=h=>{$('#msg').hidden=!h;$('#msg').innerHTML=h||''};
 // YouTube informa la posición de a saltos: entre un dato y otro se completa con el reloj
 function vnow(){
   if(!ready)return 0;
+  if(sw){if((P.getVideoData&&P.getVideoData()||{}).video_id!==sw||P.getPlayerState()===0)return 0;sw='';aT=P.getCurrentTime()||0;aP=performance.now();lastT=-1} // todavía está el video anterior
   const now=performance.now(),t=P.getCurrentTime()||0;
   const est=playing?aT+(now-aP)/1000*rate:aT;
   if(t!==lastT){lastT=t;const d=t-est;if(!playing||Math.abs(d)>.25){aT=t}else aT=est+d*.15;aP=now;return aT}
@@ -248,6 +264,7 @@ function frame(){
 }
 document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
   if(t.dataset.tab)show(t.dataset.tab);
+  else if(qClick(t))return;
   else if(t.dataset.ch)pop(t.dataset.ch);
   else if('x' in t.dataset)pop();
   else if(t.dataset.go){want=+t.dataset.go;show('tocar');if(ready){goPart(want);want=null}}
@@ -265,31 +282,99 @@ addEventListener('resize',()=>{if(ev.length)draw()});
 paintNud();paintRate();
 
 window.onYouTubeIframeAPIReady=()=>{P=new YT.Player('yt',{videoId:SY.video,playerVars:{playsinline:1,rel:0,origin:location.origin},events:{
-  onReady:()=>{ready=true;P.setPlaybackRate(1);if(want!=null){const k=want;want=null;if(tab==='tocar')goPart(k)}},
-  onStateChange:e=>{const was=playing;playing=e.data===1;if(playing!==was){aT=P.getCurrentTime()||aT;aP=performance.now()}
-    $('#play').textContent=playing||e.data===3?'Pausa':'▶ Tocar';if(e.data===0&&loop)goPart(lpi)},
+  onReady:()=>{ready=true;if((P.getVideoData()||{}).video_id!==SY.video&&SY.video){sw=SY.video;P.cueVideoById(SY.video)}P.setPlaybackRate(1);if(want!=null){const k=want;want=null;if(tab==='tocar')goPart(k)}},
+  onStateChange:e=>{if(sw&&(P.getVideoData()||{}).video_id!==sw)return;if(e.data===1&&P.getPlaybackRate()!==rate)P.setPlaybackRate(rate);const was=playing;playing=e.data===1;if(playing!==was){aT=P.getCurrentTime()||aT;aP=performance.now()}
+    $('#play').textContent=playing||e.data===3?'Pausa':'▶ Tocar';if(e.data===0){if(loop)goPart(lpi);else qEnd()}},
   onPlaybackRateChange:e=>{aT=vnow();aP=performance.now();rate=e.data;paintRate()},
   onError:()=>say(`YouTube no deja reproducir este video acá adentro. <a href="https://www.youtube.com/watch?v=${SY.video}" target="_blank">Abrirlo en YouTube</a>`)}})};
 let ytAsked=false;
-function loadYT(){if(ytAsked)return;ytAsked=true;const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';s.onerror=()=>say('No pude cargar el reproductor de YouTube. Revisá la conexión y recargá la página.');document.head.appendChild(s)}
+function loadYT(){if(ytAsked||!SY.video)return;ytAsked=true;const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';s.onerror=()=>say('No pude cargar el reproductor de YouTube. Revisá la conexión y recargá la página.');document.head.appendChild(s)}
+
+/* ---------- lista para tocar solo ----------
+   Funciona como la de la sala, pero es de este dispositivo: [{i,k,t,a}] en orden. qi = por cuál va. */
+let db=null,LIB=null,Q=store.get('ap.q',[]),qi=store.get('ap.qi',''),qAuto=!!store.get('ap.qa',false),qOpen=false,qNote='';
+if(!Array.isArray(Q))Q=[];
+const qNew=()=>Math.random().toString(36).slice(2,8);
+const qIdx=()=>song?Q.findIndex(x=>x.i===qi&&x.k===song.k):-1;
+// sin la biblioteca a mano no se sabe si un tema tiene video: se averigua al llegar
+const qNo=x=>x.no||(LIB&&(()=>{const d=LIB.find(y=>y.k===x.k);return !d?'ya no está en la biblioteca':ytOk(d)?'':'todavía no tiene video'})())||'';
+const qNext=()=>Q.slice(qIdx()+1).find(x=>!qNo(x));
+function qSave(){store.set('ap.q',Q.map(({i,k,t,a})=>({i,k,t,a})));store.set('ap.qi',qi);qPaint()}
+function qAdd(l){Q=Q.concat(l.map(x=>({i:qNew(),k:x.k,t:x.t,a:x.a}))).slice(0,200);if(song&&qIdx()<0){const m=Q.find(x=>x.k===song.k);if(m)qi=m.i}qSave()}
+const qRows=ed=>Q.map((x,n)=>{const c=qIdx(),no=qNo(x),nm=esc(x.t);return `<div class="qi${n===c?' on':c>=0&&n<c?' past':''}"><button class="t" data-qgo="${x.i}"${n===c?' aria-current="true"':''}><i>${n+1}</i><span><b>${nm}</b><small>${esc([x.a,no].filter(Boolean).join(' · '))}</small></span></button>${ed?`<button class="sq" data-qmv="-1" data-q="${x.i}" aria-label="Subir ${nm}"${n?'':' disabled'}>↑</button><button class="sq" data-qmv="1" data-q="${x.i}" aria-label="Bajar ${nm}"${n<Q.length-1?'':' disabled'}>↓</button>`:''}<button class="sq" data-qx="${x.i}" aria-label="Sacar ${nm}">✕</button></div>`}).join('');
+const qMode=()=>`<span class="lab">Cuando termina un tema</span><div class="seg"><button data-qa="0" aria-pressed="${!qAuto}">Esperar el play</button><button data-qa="1" aria-pressed="${qAuto}">Arrancar solo</button></div>`;
+function qPaint(){
+  const c=qIdx(),nx=qNext();
+  $('#lst').textContent=c>=0?`Lista ${c+1} de ${Q.length}`:Q.length?`Lista (${Q.length})`:'Lista';$('#lst').setAttribute('aria-expanded',qOpen);
+  $('#nxt').hidden=!nx;if(nx){$('#nxS').textContent=': '+nx.t;$('#nxt').setAttribute('aria-label','Siguiente: '+nx.t)}
+  $('#p-tocar').classList.toggle('verl',qOpen);$('#qp').hidden=!qOpen;
+  if(qOpen&&song)$('#qp').innerHTML=(Q.length?qRows(false):'<p class="hint" style="margin:0 0 8px">Tu lista está vacía. Sumá este tema y después otros desde «‹ Temas».</p>')+(Q.some(x=>x.k===song.k)?'':`<button data-qthis style="margin-top:8px">+ Sumar este tema</button>`)+(Q.length?qMode():'')+'<p class="hint"><a class="lk" href="aprender.html">Sumar temas u ordenar la lista</a></p>';
+  if(!LIB||song)return;
+  const L=db.lists,keep=$('#qName')?$('#qName').value:'';
+  $('#qbox').innerHTML=`<h2>Tu lista</h2><p class="sub">${Q.length?'Los temas se tocan en este orden, cada uno con su video.':'Tocá + en los temas que quieras tocar, uno atrás del otro.'}</p>`+(Q.length?qRows(true)+`<div class="row2" style="margin-top:12px"><button class="pri" data-qstart${qNext()?'':' disabled'}>▶ Tocar la lista</button><button data-qclear>Vaciar</button></div>`+qMode()+`<label class="lab" for="qName">Guardar esta lista para otro día</label><div style="display:flex;gap:8px"><input id="qName" maxlength="60" autocomplete="off" placeholder="Ej.: Para practicar" style="flex:1;font:inherit;color:inherit;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:0 12px"><button data-qkeep>Guardar</button></div>`:'')
+    +(L.length?`<details${$('#qbox details[open]')?' open':''}><summary class="lab" style="cursor:pointer;min-height:36px;display:list-item;padding-top:8px">Listas guardadas (${L.length})</summary>`+L.map(l=>`<div class="qi"><span style="flex:1"><b>${esc(l.title)}</b><br><small class="sub">${esc(l.items.map(x=>x.t).join(', ').slice(0,90))}</small></span><button data-qload="${esc(l.k)}">Sumar toda</button></div>`).join('')+'</details>':'')+`<p class="hint" role="status">${esc(qNote)}</p>`;
+  if(keep&&$('#qName'))$('#qName').value=keep;
+  document.querySelectorAll('.add').forEach(b=>{const on=Q.some(x=>x.k===b.dataset.add);b.classList.toggle('ok',on);b.textContent=on?'✓':'+'});
+}
+// pasa a otro tema sin recargar la página: así el video puede arrancar solo
+let qBusy=0;
+async function qGo(x,play){
+  if(!x)return;const n=++qBusy;let d;
+  try{d=await db.get(x.k)}catch(e){say('No pude traer ese tema. Revisá la conexión y probá de nuevo.');return}
+  if(n!==qBusy)return;
+  if(!d||!ytOk(d)){x.no=d?'todavía no tiene video':'ya no está en la biblioteca';qPaint();const nx=Q.slice(Q.indexOf(x)+1).find(y=>!qNo(y));if(nx)return qGo(nx,play);say('No quedan más temas con video en la lista.');return}
+  qi=x.i;store.set('ap.qi',qi);say();loop=false;lpi=0;aT=0;lastT=-1;want=null;playing=false;$('#play').textContent='▶ Tocar';
+  history.replaceState(null,'','?s='+encodeURIComponent(d.k)+'#tocar');open_(d);
+  if(!SY.video){qPaint();return}
+  if(ready){sw=SY.video;if(play)P.loadVideoById(SY.video);else P.cueVideoById(SY.video)}else if(play)want=0;
+}
+function qEnd(){const nx=qIdx()>=0&&qNext();if(nx)qGo(nx,qAuto);else if(qIdx()>=0)say('Terminó la lista.')}
+function qClick(t){
+  const D=t.dataset,at=i=>Q.findIndex(x=>x.i===i);
+  if(t.id==='lst'){qOpen=!qOpen;qPaint()}
+  else if(t.id==='nxt')qGo(qNext(),qAuto);
+  else if('qgo' in D){const x=Q[at(D.qgo)];if(song)qGo(x,qAuto);else if(x)qStart(x)}
+  else if(D.qmv){const i=at(D.q),j=i+ +D.qmv;if(Q[i]&&Q[j]){[Q[i],Q[j]]=[Q[j],Q[i]];qSave();const b=document.querySelector(`[data-qmv="${D.qmv}"][data-q="${D.q}"]`);if(b)b.focus()}}
+  else if(D.qx){Q=Q.filter(x=>x.i!==D.qx);qSave()}
+  else if(D.qa){qAuto=D.qa==='1';store.set('ap.qa',qAuto);qPaint()}
+  else if('qthis' in D)qAdd([{k:song.k,t:song.title,a:song.artist||''}]);
+  else if(D.add){const on=Q.some(x=>x.k===D.add),d=LIB.find(x=>x.k===D.add);if(on){Q=Q.filter(x=>x.k!==D.add);qSave()}else qAdd([{k:d.k,t:d.title,a:d.artist||''}])}
+  else if('qstart' in D)qStart(qNext());
+  else if('qclear' in D){if(D.ok){Q=[];qi='';qNote='';qSave()}else{D.ok=1;t.textContent='Tocá de nuevo para vaciar';setTimeout(()=>{if(t.isConnected){delete D.ok;t.textContent='Vaciar'}},4000)}}
+  else if(D.qload){const l=db.lists.find(x=>x.k===D.qload),ok=l.items.filter(x=>LIB.some(d=>d.k===x.k));qNote=`Sumé ${ok.length} ${ok.length===1?'tema':'temas'} de «${l.title}»`+(ok.length<l.items.length?`; ${l.items.length-ok.length} ya no ${l.items.length-ok.length===1?'está':'están'} en la biblioteca.`:'.');qAdd(ok)}
+  else if('qkeep' in D)qKeep();
+  else return false;
+  return true;
+}
+const qStart=x=>{if(x)qGo(x,true).then(()=>{if(song&&!ytAsked)show('tocar')})};
+async function qKeep(){
+  const title=$('#qName').value.trim().slice(0,60);if(!title){qNote='Ponele un nombre a la lista.';qPaint();$('#qName').focus();return}
+  const items=Q.map(x=>({s:'db-'+x.k,t:x.t,a:x.a})),old=db.lists.find(l=>l.u===db.uid&&l.title.toLowerCase()===title.toLowerCase()),k=old?old.k:'lista-'+Math.random().toString(36).slice(2,10);
+  try{await db.merge(k,{k,title,artist:'',bpm:90,beats:4,key:'',text:'',items,u:db.uid,at:Date.now()});
+    const l={k,u:db.uid,title,items:Q.map(({k,t,a})=>({k,t,a}))};db.lists=db.lists.filter(x=>x.k!==k).concat(l);$('#qName').value='';qNote=`Guardé «${title}». También aparece en las listas de la Sala.`}
+  catch(e){qNote='No se pudo guardar la lista. Revisá la conexión.'}
+  qPaint();
+}
 
 const norm=x=>String(x||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 function list(all){
-  document.title='Musikero · Aprender';$('#ttl').textContent='Aprender';$('#sub').textContent='Elegí un tema';$('.tabs').hidden=$('#p-acordes').hidden=true;$('#inst').hidden=true;$('#p-lista').hidden=false;
+  LIB=all;document.title='Musikero · Aprender';$('#ttl').textContent='Aprender';$('#sub').textContent='Elegí un tema';$('.tabs').hidden=$('#p-acordes').hidden=true;$('#inst').hidden=true;$('#p-lista').hidden=false;
   const falta=all.filter(x=>!ytOk(x)).length;$('#ltop').innerHTML=(falta?`<a class="abtn sec pconly" href="cargar.html?completar">Ponerles video a los ${falta} que faltan</a>`:'')+'<a class="abtn sec pconly" href="cargar.html">Agregar un tema</a>';
   const paint=()=>{const q=norm($('#lq').value),L=all.filter(x=>norm(x.title+' '+x.artist).includes(q)).sort((a,b)=>ytOk(b)-ytOk(a));
-    $('#llist').innerHTML=L.map(x=>`<a href="?s=${encodeURIComponent(x.k)}"><span><b>${esc(x.title)}</b><small>${esc(x.artist||'')}</small></span><i class="${ytOk(x)?'si':''}">${ytOk(x)?'▶ con video':'sin video'}</i></a>`).join('')||'<p class="sub">No hay ningún tema con ese nombre.</p>'};
+    $('#llist').innerHTML=L.map(x=>`<div class="li"><a href="?s=${encodeURIComponent(x.k)}"><span><b>${esc(x.title)}</b><small>${esc(x.artist||'')}</small></span><i class="${ytOk(x)?'si':''}">${ytOk(x)?'▶ con video':'sin video'}</i></a><button class="add" data-add="${esc(x.k)}" aria-label="Sumar ${esc(x.title)} a tu lista">+</button></div>`).join('')||'<p class="sub">No hay ningún tema con ese nombre.</p>';qPaint()};
   $('#lq').addEventListener('input',paint);paint();
 }
+let framing=false;
 function open_(d){
+  $('#p-lista').hidden=true;$('.tabs').hidden=$('#inst').hidden=false;$('#p-tocar').classList.remove('sinv');$('#nov').hidden=true;
   song=d;$('#back').textContent='‹ Temas';$('#back').href='aprender.html';$('#back').setAttribute('aria-label','Volver a la lista de temas');document.title='Musikero · Aprender · '+d.title;$('#ttl').textContent=d.title;$('#sub').textContent=d.artist||'';build(d);
   if(!ev.length){$('.tabs').hidden=true;say('Este tema todavía no tiene acordes.');return}
   if(!SY.video){$('#p-tocar').classList.add('sinv');$('#nov').hidden=false;$('#nov').innerHTML=`<h2>${ytOk(d)?'El video no coincide con el cifrado':'Este tema todavía no tiene video'}</h2><p class="sub">Los acordes y la letra ya los podés ver en las otras dos pestañas.</p><a class="abtn pconly" href="cargar.html?k=${encodeURIComponent(d.k)}">Ponerle el video</a><p class="sub nopc">El video se le pone desde la compu, con Chrome o Edge.</p>`}
-  draw();show(location.hash.slice(1));requestAnimationFrame(frame);
+  draw();{const m=Q.find(x=>x.i===qi&&x.k===d.k)||Q.find(x=>x.k===d.k);if(m&&m.i!==qi){qi=m.i;store.set('ap.qi',qi)}}qPaint();show(location.hash.slice(1));if(!framing){framing=true;requestAnimationFrame(frame)}
 }
 if(!(navigator.mediaDevices&&navigator.mediaDevices.getDisplayMedia))document.documentElement.classList.add('nodm');
 (async()=>{try{
-  const db=await openDb(),k=new URLSearchParams(location.search).get('s');
+  db=await openDb();const k=new URLSearchParams(location.search).get('s');
   if(!k)return list(await db.all());
   const d=await db.get(k);if(d)open_(d);else{$('#ttl').textContent='Aprender';$('.tabs').hidden=true;say('Ese tema ya no está en la biblioteca. <a href="aprender.html">Elegir otro</a>')}
 }catch(e){console.error(e);$('#ttl').textContent='Aprender';$('.tabs').hidden=true;say('No pude traer la biblioteca. Revisá la conexión y recargá la página.')}})();

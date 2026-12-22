@@ -244,6 +244,9 @@ async function openDb(){
     // ¿este navegador está habilitado con la clave de Pedro? (lo mismo que miran las reglas de la base)
     admin:async()=>(await C.getDoc(C.doc(db,'admins',auth.currentUser.uid))).exists(),
     get:async k=>{const d=await C.getDoc(ref(k));return d.exists()?{...d.data(),k}:null},
-    all:async()=>(await C.getDocs(C.collection(db,'songs'))).docs.map(d=>({...d.data(),k:d.id})).filter(x=>typeof x.text==='string'&&!x.k.startsWith('lista-')).sort((a,b)=>String(a.title).localeCompare(String(b.title),'es')),
+    lists:[], // listas guardadas de la sala (se llenan al pedir todo)
+    async all(){const l=(await C.getDocs(C.collection(db,'songs'))).docs.map(d=>({...d.data(),k:d.id}));
+      this.lists=l.filter(x=>x.k.startsWith('lista-')&&Array.isArray(x.items)).map(x=>({k:x.k,u:x.u,title:String(x.title||'Sin nombre'),items:x.items.filter(i=>i&&i.s).map(i=>({k:String(i.s).replace(/^db-/,''),t:String(i.t||''),a:String(i.a||'')}))}));
+      return l.filter(x=>typeof x.text==='string'&&!x.k.startsWith('lista-')).sort((a,b)=>String(a.title).localeCompare(String(b.title),'es'))},
     merge:(k,o)=>C.setDoc(ref(k),o,{merge:true})};
 }
