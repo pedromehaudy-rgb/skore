@@ -143,8 +143,8 @@ body.i-voz .voz{margin-top:4px;height:134px;overflow:hidden}.voz p{margin:0 0 4p
   <div class="sp" role="group" aria-label="Velocidad"><button data-sp="0.5">50%</button><button data-sp="0.75">75%</button><button data-sp="1">100%</button></div>
   <button id="loop" aria-pressed="false">Repetir</button>
 </div></div>
-<script src="teoria.js?v=3"></script>
-<script src="sync.js?v=1"></script>
+<script src="teoria.js?v=5"></script>
+<script src="sync.js?v=2"></script>
 <script>
 {
 /* Modo aprender: acordes, letra y el video con la línea de tiempo. ?s=clave del tema; sin tema, la lista. */
@@ -154,7 +154,7 @@ let ev=[],secs=[],total=0,BT=[],doc=null;
 function build(d){
   doc=parse(d.text);const nb=+d.beats||4;({ev,secs,total}=evsOf(doc,nb));
   SY={video:'',key:/^[A-G]/.test(d.key||'')?d.key:(ev[0]&&ev[0].c.match(/^[A-G][#b]?m?(?!a)/)||['C'])[0],beats:nb};
-  const r=d.yt&&d.yt.v&&Array.isArray(d.yt.s)&&nb===4&&ev.length?SkoreSync.align(ev,total,d.yt):null;
+  const r=ytOk(d)&&Array.isArray(d.yt.s)&&nb===4&&ev.length?SkoreSync.align(ev,total,d.yt,+d.bpm):null;
   if(r&&r.q>=.4){BT=r.pts;SY.video=d.yt.v}
 }
 function toSec(b){const n=BT.length;let i=0;while(i<n-2&&BT[i+1][0]<=b)i++;const [b0,s0]=BT[i],[b1,s1]=BT[i+1];return s0+(b-b0)*(s1-s0)/(b1-b0)}
@@ -276,15 +276,15 @@ function loadYT(){if(ytAsked)return;ytAsked=true;const s=document.createElement(
 const norm=x=>String(x||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 function list(all){
   document.title='Musikero · Aprender';$('#ttl').textContent='Aprender';$('#sub').textContent='Elegí un tema';$('.tabs').hidden=$('#p-acordes').hidden=true;$('#inst').hidden=true;$('#p-lista').hidden=false;
-  const falta=all.filter(x=>!x.yt).length;$('#ltop').innerHTML=(falta?`<a class="abtn sec pconly" href="cargar.html?completar">Ponerles video a los ${falta} que faltan</a>`:'')+'<a class="abtn sec pconly" href="cargar.html">Agregar un tema</a>';
-  const paint=()=>{const q=norm($('#lq').value),L=all.filter(x=>norm(x.title+' '+x.artist).includes(q)).sort((a,b)=>(b.yt?1:0)-(a.yt?1:0));
-    $('#llist').innerHTML=L.map(x=>`<a href="?s=${encodeURIComponent(x.k)}"><span><b>${esc(x.title)}</b><small>${esc(x.artist||'')}</small></span><i class="${x.yt?'si':''}">${x.yt?'▶ con video':'sin video'}</i></a>`).join('')||'<p class="sub">No hay ningún tema con ese nombre.</p>'};
+  const falta=all.filter(x=>!ytOk(x)).length;$('#ltop').innerHTML=(falta?`<a class="abtn sec pconly" href="cargar.html?completar">Ponerles video a los ${falta} que faltan</a>`:'')+'<a class="abtn sec pconly" href="cargar.html">Agregar un tema</a>';
+  const paint=()=>{const q=norm($('#lq').value),L=all.filter(x=>norm(x.title+' '+x.artist).includes(q)).sort((a,b)=>ytOk(b)-ytOk(a));
+    $('#llist').innerHTML=L.map(x=>`<a href="?s=${encodeURIComponent(x.k)}"><span><b>${esc(x.title)}</b><small>${esc(x.artist||'')}</small></span><i class="${ytOk(x)?'si':''}">${ytOk(x)?'▶ con video':'sin video'}</i></a>`).join('')||'<p class="sub">No hay ningún tema con ese nombre.</p>'};
   $('#lq').addEventListener('input',paint);paint();
 }
 function open_(d){
   song=d;$('#back').textContent='‹ Temas';$('#back').href='aprender.html';$('#back').setAttribute('aria-label','Volver a la lista de temas');document.title='Musikero · Aprender · '+d.title;$('#ttl').textContent=d.title;$('#sub').textContent=d.artist||'';build(d);
   if(!ev.length){$('.tabs').hidden=true;say('Este tema todavía no tiene acordes.');return}
-  if(!SY.video){$('#p-tocar').classList.add('sinv');$('#nov').hidden=false;$('#nov').innerHTML=`<h2>${d.yt?'El video no coincide con el cifrado':'Este tema todavía no tiene video'}</h2><p class="sub">Los acordes y la letra ya los podés ver en las otras dos pestañas.</p><a class="abtn pconly" href="cargar.html?k=${encodeURIComponent(d.k)}">Ponerle el video</a><p class="sub nopc">El video se le pone desde la compu, con Chrome o Edge.</p>`}
+  if(!SY.video){$('#p-tocar').classList.add('sinv');$('#nov').hidden=false;$('#nov').innerHTML=`<h2>${ytOk(d)?'El video no coincide con el cifrado':'Este tema todavía no tiene video'}</h2><p class="sub">Los acordes y la letra ya los podés ver en las otras dos pestañas.</p><a class="abtn pconly" href="cargar.html?k=${encodeURIComponent(d.k)}">Ponerle el video</a><p class="sub nopc">El video se le pone desde la compu, con Chrome o Edge.</p>`}
   draw();show(location.hash.slice(1));requestAnimationFrame(frame);
 }
 if(!(navigator.mediaDevices&&navigator.mediaDevices.getDisplayMedia))document.documentElement.classList.add('nodm');

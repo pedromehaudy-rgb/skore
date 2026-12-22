@@ -212,6 +212,9 @@ function bigDiag(c){
   if(inst==='bajo'){const ci=chordInfo(snd);return `<small>${esc(snd)} · ${bassPos(ci.b)}</small><small>arpegio: ${ci.iv.slice(0,4).map(v=>N[(ci.r+v)%12]).join(' ')}</small>`}
   return '';
 }
+// la primera tanda con video (22/12) se escuchó con pedazos perdidos: esos tiempos no valen hasta volver a escucharlos (yt.r marca la captura buena)
+const ytMal=new Set(['5wlvw21o','6uexmujy','c6857d5d','ci8p5iyz','dh46aewy','gq73v74c','gte9875j','mlahzdfz','rja0l3f1','tcbidwne','ucuf2zhk','x6rp428l']);
+const ytOk=x=>!!(x&&x.yt&&x.yt.v&&(x.yt.r||!ytMal.has(x.k)));
 /* acordes en orden con su pulso de inicio, y las partes del tema */
 function evsOf(doc,beats){
   let t=0,last='';const ev=[],secs=[];

@@ -43,33 +43,52 @@ function fillIn(title,author){
 const WK=`class R extends AudioWorkletProcessor{constructor(){super();this.b=new Float32Array(4096);this.n=0}
 process(i){const c=i[0];const L=c&&c.length?c[0].length:128;for(let j=0;j<L;j++){let v=0;if(c)for(let k=0;k<c.length;k++)v+=c[k][j];this.b[this.n++]=c&&c.length?v/c.length:0;
 if(this.n===4096){this.port.postMessage(this.b,[this.b.buffer]);this.b=new Float32Array(4096);this.n=0}}return true}}registerProcessor('skcap',R)`;
-const CP={ctx:null,stream:null,buf:[],n:0};
+const CP={ctx:null,stream:null,buf:[],n:0,sr:44100,rd:null,p1:0};
+// cada pedazo trae la hora en que sonó. Con el nodo de audio la hora es la cuenta de muestras: si la compu se atraganta pierde pedazos sin avisar, por eso es el plan B
+function piece(d,t){if(!CP.n)CP.p1=performance.now();CP.buf.push({d,t:t==null?CP.n/CP.sr:t});CP.n+=d.length}
+async function reader(track){
+  const rd=CP.rd=new MediaStreamTrackProcessor({track,maxBufferSize:1000}).readable.getReader();
+  for(;;){const {value:f,done}=await rd.read();if(done)return;
+    const n=f.numberOfFrames,c=f.numberOfChannels,d=new Float32Array(n),q=new Float32Array(n);
+    for(let i=0;i<c;i++){f.copyTo(q,{planeIndex:i,format:'f32-planar'});for(let k=0;k<n;k++)d[k]+=q[k]/c}
+    CP.sr=f.sampleRate;piece(d,f.timestamp/1e6);f.close()}
+}
+// segundos de audio que faltan entre lo que pasó de reloj y lo que llegó
+const lost=()=>CP.n?Math.max(0,(performance.now()-CP.p1)/1000-CP.n/CP.sr):0;
 async function listen(){
   if(!navigator.mediaDevices||!navigator.mediaDevices.getDisplayMedia)throw new Error('Esto anda en la compu, con Chrome o Edge.');
   let st;try{st=await navigator.mediaDevices.getDisplayMedia({video:true,audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false},preferCurrentTab:true,selfBrowserSurface:'include',surfaceSwitching:'exclude',systemAudio:'include'})}
   catch(e){throw new Error(e&&e.name==='NotAllowedError'?'No se dio el permiso. Tocá de nuevo y aceptá compartir esta pestaña.':'El navegador no dejó escuchar la pestaña ('+(e.message||e)+').')}
   st.getVideoTracks().forEach(t=>t.stop());
   if(!st.getAudioTracks().length)throw new Error('La pestaña se compartió sin audio. Tocá de nuevo y dejá prendido «Compartir también el audio de la pestaña».');
-  const ctx=new AudioContext();await ctx.resume();await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([WK],{type:'text/javascript'})));
-  const node=new AudioWorkletNode(ctx,'skcap');node.port.onmessage=e=>{CP.buf.push(e.data);CP.n+=e.data.length};
+  const ctx=new AudioContext({latencyHint:'playback'});await ctx.resume();const tr=st.getAudioTracks()[0];
+  Object.assign(CP,{ctx,stream:st,buf:[],n:0,sr:ctx.sampleRate});tr.addEventListener('ended',()=>{if(busy)cancel=true});
+  if(window.MediaStreamTrackProcessor&&!/[?&]nodo/.test(location.search)){reader(tr).catch(e=>console.error(e));return}
+  await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([WK],{type:'text/javascript'})));
+  const node=new AudioWorkletNode(ctx,'skcap');node.port.onmessage=e=>piece(e.data);
   const z=ctx.createGain();z.gain.value=0;ctx.createMediaStreamSource(st).connect(node);node.connect(z).connect(ctx.destination);
-  Object.assign(CP,{ctx,stream:st,buf:[],n:0});st.getAudioTracks()[0].addEventListener('ended',()=>{if(busy)cancel=true});
 }
-function hush(){if(CP.stream)CP.stream.getTracks().forEach(t=>t.stop());if(CP.ctx)CP.ctx.close().catch(()=>{});CP.ctx=CP.stream=null;CP.buf=[];CP.n=0}
-const flat=(from=0)=>{const x=new Float32Array(CP.n);let o=0;for(const b of CP.buf){x.set(b,o);o+=b.length}return from?x.subarray(from):x};
+function hush(){if(CP.rd)CP.rd.cancel().catch(()=>{});CP.rd=null;if(CP.stream)CP.stream.getTracks().forEach(t=>t.stop());if(CP.ctx)CP.ctx.close().catch(()=>{});CP.ctx=CP.stream=null;CP.buf=[];CP.n=0}
+// arma lo grabado en su lugar: los pedazos van seguidos y, si falta alguno, queda el hueco en vez de correrse todo
+function flat(){
+  const sr=CP.sr,B=CP.buf;if(!B.length)return {x:new Float32Array(0),t0:0,sr};
+  const t0=B[0].t,z=B[B.length-1],x=new Float32Array(Math.max(CP.n,Math.ceil((z.t-t0)*sr)+z.d.length)+sr);let at=0,hole=0;
+  for(const p of B){const w=Math.round((p.t-t0)*sr);if(Math.abs(w-at)>sr*.015){if(w>at)hole+=w-at;at=Math.max(0,w)}if(at+p.d.length<=x.length)x.set(p.d,at);at+=p.d.length}
+  return {x:x.subarray(0,Math.min(at,x.length)),t0,sr,hole:hole/sr};
+}
 // tres clics propios antes del tema: dicen en qué muestra de lo grabado cae cada instante de la página (y que se compartió esta pestaña)
 async function clicks(){
-  CP.buf=[];CP.n=0;const c=CP.ctx,sr=c.sampleRate,G=[0,.21,.35],t0=c.currentTime+.35;
+  CP.buf=[];CP.n=0;const c=CP.ctx,G=[0,.21,.35],t0=c.currentTime+.35;
   G.forEach(g=>{const o=c.createOscillator(),a=c.createGain();o.frequency.value=3000;a.gain.setValueAtTime(0,t0+g);a.gain.setValueAtTime(.3,t0+g+.0005);a.gain.setValueAtTime(0,t0+g+.02);o.connect(a).connect(c.destination);o.start(t0+g);o.stop(t0+g+.03)});
   await wait(200);const ts=c.getOutputTimestamp&&c.getOutputTimestamp();
   const p0=ts&&ts.performanceTime>0?ts.performanceTime+(t0-ts.contextTime)*1000:performance.now()+(t0-c.currentTime)*1000;
   await wait(1100);
-  const x=flat(),h=Math.round(sr*.002),n=Math.floor(x.length/h),e=new Float32Array(n),w=2*Math.PI*3000/sr;
+  const {x,t0:tA,sr}=flat(),h=Math.round(sr*.002),n=Math.floor(x.length/h),e=new Float32Array(n),w=2*Math.PI*3000/sr;
   for(let i=0;i<n;i++){let a=0,b=0;for(let k=0;k<h;k++){const q=i*h+k;a+=x[q]*Math.cos(w*q);b+=x[q]*Math.sin(w*q)}e[i]=Math.hypot(a,b)/h}
   const L=10,E_=i=>{let s=0;for(let k=0;k<L;k++)s+=e[i+k]||0;return s/L},of=G.map(g=>Math.round(g*sr/h));let bi=-1,bv=0;
   for(let i=0;i+of[2]+L<n;i++){const v=Math.min(...of.map(o=>E_(i+o)));if(v>bv){bv=v;bi=i}}
   if(bi<0||bv<.01)return null;
-  return {p0,n0:bi*h};
+  return {p0,tc:tA+bi*h/sr};
 }
 
 /* ---------- un tema: suena, se escucha, se arma ---------- */
@@ -89,20 +108,22 @@ async function record(id,onp){
     if(d&&v>=d-.25)break;
     if(p-lastMove>4000&&state!==1&&state!==3&&log.length%20===0)P.playVideo();
     if(p-lastMove>90000)throw new Error('el video se quedó parado');
-    if(++q%8===0){const k=CP.buf.slice(-12),x=new Float32Array(k.reduce((a,c)=>a+c.length,0));let o=0;k.forEach(c=>{x.set(c,o);o+=c.length});onp(v,d,x.length?DET.quick(x,CP.ctx.sampleRate):'')}
+    if(++q%8===0){const k=[];for(let i=CP.buf.length-1,c=0;i>=0&&c<CP.sr;i--){k.unshift(CP.buf[i].d);c+=CP.buf[i].d.length}const x=new Float32Array(k.reduce((a,c)=>a+c.length,0));let o=0;k.forEach(c=>{x.set(c,o);o+=c.length});onp(v,d,x.length?DET.quick(x,CP.sr):'')
+      if(lost()>1+.03*(p-t0)/1000)throw Object.assign(new Error('Tu compu está perdiendo pedazos del audio, así que corté para no guardar mal el tema. Cerrá otras pestañas o programas pesados y probá de nuevo.'),{stop:1})}
   }
   await wait(400);const dur=P.getDuration();try{P.pauseVideo()}catch(e){}
   // tramos en que el video avanzó parejo (sin publicidad ni cortes de conexión) → cada muestra a su segundo del video
   // getCurrentTime puede venir de a escalones o con demora, siempre para atrás: vale el borde de arriba de (video − reloj)
-  const sr=CP.ctx.sampleRate,x=flat(),y=new Float32Array(Math.ceil(dur*sr)),all=[];let r=null,off=0;
+  const {x,t0:tA,sr,hole}=flat(),y=new Float32Array(Math.ceil(dur*sr)),all=[];let r=null,off=0;
   for(const [p,v] of log){const o=v-p/1000;
     if(r&&o>r.m-.35&&o<r.m+.35){r.b=v;r.o.push(o);if(o>r.m)r.m=o;off=0}
     else if(!r||++off>=3||o>=r.m+.35){r={a:v,b:v,m:o,o:[o]};all.push(r);off=0}}
   const runs=all.filter(R=>R.b-R.a>2);
-  CP.dbg={log,runs:all.map(R=>[R.a,R.b,R.m,R.o.length]),ck,sr,n:x.length};
+  CP.dbg={log,runs:all.map(R=>[R.a,R.b,R.m,R.o.length]),ck,sr,n:x.length,hole,lost:lost(),mstp:!!CP.rd,y};
   let cov=0;runs.forEach((R,i)=>{const o=[...R.o].sort((a,b)=>a-b)[Math.floor(R.o.length*.9)],a=Math.max(i?runs[i-1].b:0,R.a-(R.a<1?1:.2)),b=i===runs.length-1?dur:R.b;cov+=R.b-R.a;
-    const base=ck.n0-ck.p0/1000*sr-o*sr;for(let k=Math.round(a*sr),z=Math.min(y.length,Math.round(b*sr));k<z;k++){const s=Math.round(base+k);if(s>ck.n0+sr*.5&&s<x.length)y[k]=x[s]}});
+    const base=(ck.tc-tA-ck.p0/1000-o)*sr,n0=(ck.tc-tA)*sr;for(let k=Math.round(a*sr),z=Math.min(y.length,Math.round(b*sr));k<z;k++){const s=Math.round(base+k);if(s>n0+sr*.5&&s<x.length)y[k]=x[s]}});
   CP.buf=[];CP.n=0;
+  if(hole>dur*.02)throw new Error(`se perdieron ${Math.round(hole)} segundos de audio en el camino; no lo guardé`);
   if(cov<dur*.85)throw new Error(`escuché solo ${fmt(cov)} de ${fmt(dur)}`);
   return {y,sr,dur};
 }
@@ -123,17 +144,17 @@ function compose(res,lrc,t,a){ // igual que la carga en tanda de la app
   const text=b.text.split('\n').filter(l=>!/^\{\s*(title|artist|tempo|key)\s*:/i.test(l)).join('\n').replace(/^\n+/,'').slice(0,40000);
   return {text,bpm:clamp(Math.round(res.bpm),30,260),key:String(res.key||'').slice(0,8),mode:pick?'letra sincronizada':list.length?'letra repartida por partes: revisala':'sin letra (no la encontré)'};
 }
-const fit=(text,beats,yt)=>{const o=evsOf(parse(text),beats||4);return o.ev.length?SkoreSync.align(o.ev,o.total,yt):null};
+const fit=(text,beats,yt,bpm)=>{const o=evsOf(parse(text),beats||4);return o.ev.length?SkoreSync.align(o.ev,o.total,yt,bpm):null};
 async function finish(it,rec,bpm){
   await wait(30);const M=rec.M||(rec.M=DET.measure(rec.y,rec.sr));rec.y=null;
   const res=DET.decide(M,bpm?{bpm}:{});if(it.k||!res)await medir(it,M);if(!res||!res.grid)throw new Error('no encontré el pulso del tema');
-  const g=res.grid,yt={v:it.v,s:[],c:[]};g.s.forEach((s,i)=>{if(s>=-1&&s<=rec.dur+1){yt.s.push(Math.round(s*1000)/1000);yt.c.push(g.c[i])}});
+  const g=res.grid,yt={v:it.v,r:2,s:[],c:[]};g.s.forEach((s,i)=>{if(s>=-1&&s<=rec.dur+1){yt.s.push(Math.round(s*1000)/1000);yt.c.push(g.c[i])}});
   const old=it.k&&lib.find(x=>x.k===it.k);it.bpm=res.bpm;
   if(old&&!it.redo&&!it.nuevo){ // ya tiene cifrado: no se toca, solo se le suma el video
-    const r=fit(old.text,old.beats,yt);if(!r||r.q<.55)throw new Error('el cifrado guardado no coincide con este video (¿es otra versión?). No cambié nada');
+    const r=fit(old.text,old.beats,yt,+old.bpm);if(!r||r.q<.55)throw new Error('el cifrado guardado no coincide con este video (¿es otra versión?). No cambié nada');
     await db.merge(it.k,{yt});old.yt=yt;it.st='video sumado'+(r.q<.75?' · revisalo, coincide a medias':'')}
   else{
-    const c=compose(res,await lyrics(it.t,it.a),it.t,it.a),r=fit(c.text,4,yt);if(!r)throw new Error('no pude armar el cifrado');
+    const c=compose(res,await lyrics(it.t,it.a),it.t,it.a),r=fit(c.text,4,yt,c.bpm);if(!r)throw new Error('no pude armar el cifrado');
     const o={title:it.t.slice(0,120),artist:it.a.slice(0,120),bpm:c.bpm,beats:4,key:c.key,text:c.text,at:Date.now(),yt};
     if(old)o.ant=old.ant||{text:old.text,bpm:old.bpm||0,key:old.key||''};else{o.u=db.uid;if(!it.k)it.k=rid()}
     await db.merge(it.k,{...o,k:it.k});if(old)Object.assign(old,o);else lib.push({...o,k:it.k});
@@ -152,14 +173,14 @@ const rid=()=>Math.random().toString(36).slice(2,10);
 /* ---------- pantalla ---------- */
 function ready(){const n=mode==='new'?(vidOf($('#lk').value)&&$('#ti').value.trim()?1:0):items.filter(x=>x.on&&x.v&&x.cls!=='ok').length;$('#go').disabled=busy||!n||!db;return n}
 function paint(){
-  $('#q').innerHTML=items.map((x,i)=>`<li class="${x.cls||''}${x.now?' on':''}">${mode==='set'&&x.cls!=='ok'&&!busy&&!x.lock?`<input type="checkbox" data-i="${i}" aria-label="Incluir ${esc(x.t)}"${x.on?' checked':''}>`:''}<span><b>${esc(x.t)}</b> <small>${esc(x.st||(x.lock?'hay que rehacerlo: falta habilitar este navegador':x.v?x.redo?'se rehace el cifrado y se le suma el video':'listo para escuchar':'falta el link'))}</small></span>${x.cls==='ok'?`<a class="lk" href="aprender.html?s=${E(x.k)}#tocar">Aprender</a>`:busy||x.lock?'':`<button class="ed" data-link="${i}">${x.v?'Cambiar video':'Poner link'}</button>`}</li>`).join('');
+  $('#q').innerHTML=items.map((x,i)=>`<li class="${x.cls||''}${x.now?' on':''}">${mode==='set'&&x.cls!=='ok'&&!busy&&!x.lock?`<input type="checkbox" data-i="${i}" aria-label="Incluir ${esc(x.t)}"${x.on?' checked':''}>`:''}<span><b>${esc(x.t)}</b> <small>${esc(x.st||(x.lock?'falta habilitar este navegador':x.v?x.redo?'se rehace el cifrado y se le suma el video':'listo para escuchar':'falta el link'))}</small></span>${x.cls==='ok'?`<a class="lk" href="aprender.html?s=${E(x.k)}#tocar">Aprender</a>`:busy||x.lock?'':`<button class="ed" data-link="${i}">${x.v?'Cambiar video':'Poner link'}</button>`}</li>`).join('');
   const n=ready();$('#go').textContent=mode==='new'?'Cargar todo':n===1?'Ponerle el video':`Empezar (${n} temas)`;
 }
 async function run(){
   if(busy)return;say();$('#res').innerHTML='';
   if(mode==='new'){const v=vidOf($('#lk').value),t=$('#ti').value.trim(),a=$('#ar').value.trim();
     const same=lib.find(x=>nrm(x.title)===nrm(t)&&(!a||!x.artist||nrm(x.artist)===nrm(a)));
-    if(same&&same.yt&&!puede(same)){say(`«${esc(same.title)}» ya está en la biblioteca con su video. <a href="aprender.html?s=${E(same.k)}#tocar">Abrirlo</a>. Si es otra versión, cambiale el título (por ejemplo, «en vivo») y cargala.`);return}
+    if(same&&ytOk(same)&&!puede(same)){say(`«${esc(same.title)}» ya está en la biblioteca con su video. <a href="aprender.html?s=${E(same.k)}#tocar">Abrirlo</a>. Si es otra versión, cambiale el título (por ejemplo, «en vivo») y cargala.`);return}
     items=[{v,t,a,k:same&&same.k,on:true}]}
   busy=true;cancel=false;$('#go').hidden=true;$('#stop').hidden=false;$('#form').hidden=true;$('#perm').hidden=true;
   let err='';
@@ -198,8 +219,8 @@ addEventListener('beforeunload',e=>{if(busy)e.preventDefault()});
     $('#ti').value=q.get('t')||'';$('#ar').value=q.get('a')||'';if(q.get('v')){$('#lk').value=q.get('v');$('#lk').oninput()}}
   else{$('#h1').textContent=k?'Ponerle el video':'Ponerles video a los temas cargados';$('#intro').textContent=k?'':'Suenan uno atrás del otro, enteros. Dejá la compu prendida: cada tema se guarda apenas termina, así que podés cortar y seguir después.'}
   try{db=await openDb();lib=await db.all();adm=await db.admin().catch(()=>false)}catch(e){console.error(e);say('No pude traer la biblioteca. Revisá la conexión y recargá la página.');return}
-  if(mode==='set'){items=lib.filter(x=>k?x.k===k:!x.yt).map(x=>({k:x.k,t:x.title,a:x.artist||'',v:VID[x.k]||'',on:!!VID[x.k],redo:REDO.has(x.k)&&!x.yt})).map(x=>x.redo&&!puede(lib.find(y=>y.k===x.k))?{...x,on:false,lock:true}:x);
-    const fuera=items.filter(x=>x.lock).map(x=>'«'+esc(x.t)+'»').join(' y ');if(fuera)say('Por ahora queda sin pasar '+fuera+': hay que rehacer el cifrado y este navegador no está habilitado para corregir temas. Abrí una vez acá el link «Habilitar este dispositivo» que te pasó Claude y recargá esta página. Los demás los podés pasar igual.');$('#q').hidden=false;if(!items.length)say('Ya están todos con su video.')}
+  if(mode==='set'){items=lib.filter(x=>k?x.k===k:!ytOk(x)).map(x=>({k:x.k,t:x.title,a:x.artist||'',v:VID[x.k]||'',on:!!VID[x.k],redo:REDO.has(x.k)&&!ytOk(x)})).map(x=>{const o=lib.find(y=>y.k===x.k);return (x.redo||o.yt)&&!puede(o)?{...x,on:false,lock:true}:x});
+    const fuera=items.filter(x=>x.lock).map(x=>'«'+esc(x.t)+'»').join(' y ');if(fuera)say('Este navegador no está habilitado para corregir temas, así que por ahora queda sin pasar '+fuera+'. Abrí una vez acá el link «Habilitar este dispositivo» que te pasó Claude y recargá esta página. '+(items.some(x=>!x.lock)?'Los demás los podés pasar igual.':''));$('#q').hidden=false;if(!items.length)say('Ya están todos con su video.')}
   paint();medBtn();
 })();
 if(/[?&]sktest/.test(location.search))window.__ck={finish,puede,get db(){return db},get adm(){return adm},get items(){return items},get last(){return last},CP};

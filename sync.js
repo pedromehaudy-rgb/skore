@@ -7,21 +7,32 @@
 const PC = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 const id = c => { const m = String(c || '').match(/^([A-G])([#b]?)(.*)$/); if (!m) return null; return { r: (PC[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? 11 : 0)) % 12, m: /^(m(?!aj)|min|-|dim)/.test(m[3]) }; };
 const sim = (a, b) => !a || !b ? -0.3 : a.r === b.r ? (a.m === b.m ? 1 : 0.4) : (a.m !== b.m && (a.m ? (a.r + 3) % 12 === b.r : (b.r + 3) % 12 === a.r)) ? -0.2 : -0.7; // la relativa molesta menos
-function run(T, G) { // alineación global; lo que sobra del video al principio o al final no cuesta
-  const n = T.length, m = G.length, W = m + 1, GAP = 0.9, S = new Float64Array((n + 1) * W), B = new Uint8Array((n + 1) * W);
-  for (let i = 1; i <= n; i++) { S[i * W] = -GAP * i; B[i * W] = 1; }
-  for (let j = 1; j <= m; j++) B[j] = 2;
+// alineación global con saltos caros de abrir y baratos de seguir: lo normal es que el cifrado y el video vayan parejos,
+// y si falta o sobra una parte, que falte entera y no de a pedacitos. Lo que sobra del video en las puntas casi no cuesta.
+const OPEN = 4, EXT = 0.3, TAIL = 0.02;
+function run(T, G) {
+  const n = T.length, m = G.length, W = m + 1, Z = (n + 1) * W, M = new Float32Array(Z).fill(-1e9), U = new Float32Array(Z).fill(-1e9), L = new Float32Array(Z).fill(-1e9);
+  const bM = new Uint8Array(Z), bU = new Uint8Array(Z), bL = new Uint8Array(Z); // de qué estado viene: 0 M, 1 U (sobra cifrado), 2 L (sobra video)
+  M[0] = 0;
+  for (let j = 1; j <= m; j++) { L[j] = -TAIL * j; bL[j] = j > 1 ? 2 : 0; }
+  for (let i = 1; i <= n; i++) { U[i * W] = -OPEN - EXT * i; bU[i * W] = i > 1 ? 1 : 0; }
+  const top = (a, b, c) => a >= b && a >= c ? 0 : b >= c ? 1 : 2;
   for (let i = 1; i <= n; i++) for (let j = 1; j <= m; j++) {
-    const d = S[(i - 1) * W + j - 1] + sim(T[i - 1], G[j - 1]), u = S[(i - 1) * W + j] - GAP, l = S[i * W + j - 1] - (i === n ? 0 : GAP);
-    const k = i * W + j; if (d >= u && d >= l) { S[k] = d; B[k] = 0; } else if (u >= l) { S[k] = u; B[k] = 1; } else { S[k] = l; B[k] = 2; }
+    const k = i * W + j, d = k - W - 1, u = k - W, l = k - 1, op = i === n ? 0 : OPEN, ex = i === n ? TAIL : EXT;
+    let w = top(M[d], U[d], L[d]); bM[k] = w; M[k] = (w === 0 ? M[d] : w === 1 ? U[d] : L[d]) + sim(T[i - 1], G[j - 1]);
+    const ou = M[u] - OPEN, ol = L[u] - OPEN; w = top(ou, U[u], ol); bU[k] = w; U[k] = (w === 0 ? ou : w === 1 ? U[u] : ol) - EXT;
+    const pm = M[l] - op, pu = U[l] - op; w = top(pm, pu, L[l]); bL[k] = w; L[k] = (w === 0 ? pm : w === 1 ? pu : L[l]) - ex;
   }
-  const P = []; let i = n, j = m, ok = 0;
-  while (i > 0) { const b = B[i * W + j]; if (b === 0 && j > 0) { i--; j--; P.push([i, j]); if (sim(T[i], G[j]) === 1) ok++; } else if (b === 1 || j === 0) i--; else j--; }
-  return { P: P.reverse(), sc: S[n * W + m] / n, q: ok / n };
+  const e = n * W + m; let st = top(M[e], U[e], L[e]); const sc = Math.max(M[e], U[e], L[e]) / n, P = []; let i = n, j = m, ok = 0;
+  while (i > 0) { const k = i * W + j; if (st === 0) { st = bM[k]; i--; j--; P.push([i, j]); if (sim(T[i], G[j]) === 1) ok++; } else if (st === 1) { st = bU[k]; i--; } else { st = bL[k]; j--; } }
+  return { P: P.reverse(), sc, q: ok / n };
 }
-function align(ev, total, yt) {
+function align(ev, total, yt, bpm) {
   const G = yt.c.map(id); let best = null;
-  for (const step of [2, 1, 4]) { // el cifrado puede estar escrito al doble o a la mitad del tempo detectado
+  // con el tempo del cifrado se sabe cuántos pulsos suyos entran en medio compás del video
+  const hs = yt.s.slice(1).map((s, i) => s - yt.s[i]).sort((a, b) => a - b), e = bpm > 0 && hs.length ? hs[hs.length >> 1] * bpm / 60 : 0;
+  const steps = e ? [1, 2, 4].filter(k => Math.abs(Math.log2(e / k)) < 0.25) : []; if (!steps.length) steps.push(2, 1, 4);
+  for (const step of steps) { // el cifrado puede estar escrito al doble o a la mitad del tempo detectado
     const n = Math.round(total / step); if (n < 4 || n > 1500) continue;
     const T = []; let k = 0; for (let i = 0; i < n; i++) { while (k + 1 < ev.length && ev[k + 1].t <= i * step + 0.01) k++; T.push(id(ev[k].c)); }
     const r = run(T, G); r.step = step; r.sc -= step === 2 ? 0 : 0.1; if (!best || r.sc > best.sc) best = r;
