@@ -1745,7 +1745,8 @@ function btBuild(res,it,d){ // acordes + letra (eligiendo la versión de LRCLIB 
 const AUD_SR=22050;let audDbP=null;
 function audDb(){return audDbP||(audDbP=new Promise((ok,ko)=>{const r=indexedDB.open('skore-audio',1);r.onupgradeneeded=()=>r.result.createObjectStore('a');r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)}))}
 async function audTx(mode,f){const db=await audDb();return new Promise((ok,ko)=>{const tx=db.transaction('a',mode),st=tx.objectStore('a');const r=f(st);tx.oncomplete=()=>ok(r&&r.result);tx.onerror=()=>ko(tx.error)})}
-async function audPut(k,x,sr,meta){try{
+// el audio se guarda solo en el modo de afinar el detector (?afinar), nunca a los demás usuarios
+async function audPut(k,x,sr,meta){if(!store.get('afinar',0))return;try{
   let y=x;if(sr!==AUD_SR){const oc=new OfflineAudioContext(1,Math.ceil(x.length*AUD_SR/sr),AUD_SR),b=oc.createBuffer(1,x.length,sr);b.copyToChannel(x,0);const n=oc.createBufferSource();n.buffer=b;n.connect(oc.destination);n.start();y=(await oc.startRendering()).getChannelData(0)}
   const pcm=new Int16Array(y.length);for(let i=0;i<y.length;i++)pcm[i]=Math.max(-32767,Math.min(32767,Math.round(y[i]*32767)));
   await audTx('readwrite',st=>st.put({k,...meta,pcm,at:Date.now()},k));audCount();
