@@ -282,9 +282,9 @@ async function alDia(){
   if(!await alDia())return;
   const q=new URLSearchParams(location.search),k=q.get('k');mode=k||q.has('completar')?'set':q.has('lista')?'lista':q.has('letras')?'letras':'new';
   if(!(navigator.mediaDevices&&navigator.mediaDevices.getDisplayMedia))say('Para cargar temas con el video usá la compu, con Chrome o Edge.');
-  if(mode==='new'){$('#form').hidden=false;$('#intro').textContent='Pegá el link y Musikero arma todo de una vez: los acordes, la letra y el video sincronizado.';
+  if(mode==='new'){$('#form').hidden=false;$('#intro').textContent='Pegá el link y la app arma todo de una vez: los acordes, la letra y el video sincronizado.';
     $('#ti').value=q.get('t')||'';$('#ar').value=q.get('a')||'';if(q.get('v')){$('#lk').value=q.get('v');$('#lk').oninput()}}
-  else if(mode==='letras'){$('#perm').hidden=true;$('#h1').textContent='Acomodar la letra';$('#intro').textContent='A estos temas les falta la letra o les quedó corrida. Musikero la busca y arma las partes con lo que ya escuchó: no hace falta que suenen de nuevo. Revisá los títulos antes de empezar, porque con eso se busca.'}
+  else if(mode==='letras'){$('#perm').hidden=true;$('#h1').textContent='Acomodar la letra';$('#intro').textContent='A estos temas les falta la letra o les quedó corrida. La app la busca y arma las partes con lo que ya escuchó: no hace falta que suenen de nuevo. Revisá los títulos antes de empezar, porque con eso se busca.'}
   else if(mode==='lista'){$('#formL').hidden=false;$('#go').hidden=true;$('#perm').hidden=true;$('#h1').textContent='Cargar un disco o una lista';$('#intro').textContent='Pegá el link de la lista de YouTube y salen todos los temas. Después suenan uno atrás del otro, enteros, y cada uno se guarda apenas termina: podés cortar y seguir otro día con el mismo link.';
     const l=q.get('lista');if(l)$('#lks').value='https://www.youtube.com/playlist?list='+l}
   else{$('#h1').textContent=k?'Ponerle el video':'Ponerles video a los temas cargados';$('#intro').textContent=k?'':'Suenan uno atrás del otro, enteros. Dejá la compu prendida: cada tema se guarda apenas termina, así que podés cortar y seguir después.'}

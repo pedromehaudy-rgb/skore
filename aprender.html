@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="robots" content="noindex">
-<title>Musikero · Aprender</title>
+<title>Aprender</title>
 <meta name="theme-color" content="#f7fbff">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
@@ -127,7 +127,7 @@ body.i-voz .voz{margin-top:4px;height:134px;overflow:hidden}.voz p{margin:0 0 4p
 </style>
 </head>
 <body class="i-guitarra">
-<div class="topw"><header><a href="./" id="back" aria-label="Volver a Musikero">Musikero</a><div><b id="ttl">Cargando…</b><small id="sub"></small></div><select id="inst" aria-label="Instrumento"></select></header>
+<div class="topw"><header><a href="./" id="back" aria-label="Volver al inicio">‹ Inicio</a><div><b id="ttl">Cargando…</b><small id="sub"></small></div><select id="inst" aria-label="Instrumento"></select></header>
 <nav class="tabs"><div role="tablist"><button role="tab" data-tab="acordes" aria-selected="true">Acordes</button><button role="tab" data-tab="letra" aria-selected="false">Letra y acordes</button><button role="tab" data-tab="tocar" aria-selected="false">Tocar</button></div></nav></div>
 <div style="max-width:1080px;margin:0 auto;padding:0 14px"><p class="msg" id="msg" role="status" hidden></p></div>
 <section class="pane" id="p-acordes"><div id="chs"></div></section>
@@ -358,7 +358,7 @@ async function qKeep(){
 
 const norm=x=>String(x||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 function list(all){
-  LIB=all;document.title='Musikero · Aprender';$('#ttl').textContent='Aprender';$('#sub').textContent='Elegí un tema';$('.tabs').hidden=$('#p-acordes').hidden=true;$('#inst').hidden=true;$('#p-lista').hidden=false;
+  LIB=all;document.title='Aprender';$('#ttl').textContent='Aprender';$('#sub').textContent='Elegí un tema';$('.tabs').hidden=$('#p-acordes').hidden=true;$('#inst').hidden=true;$('#p-lista').hidden=false;
   const falta=all.filter(x=>!ytOk(x)).length;$('#ltop').innerHTML=(falta?`<a class="abtn sec pconly" href="cargar.html?completar">Ponerles video a los ${falta} que faltan</a>`:'')+'<a class="abtn sec pconly" href="cargar.html">Agregar un tema</a>';
   const paint=()=>{const q=norm($('#lq').value),L=all.filter(x=>norm(x.title+' '+x.artist).includes(q)).sort((a,b)=>ytOk(b)-ytOk(a));
     $('#llist').innerHTML=L.map(x=>`<div class="li"><a href="?s=${encodeURIComponent(x.k)}"><span><b>${esc(x.title)}</b><small>${esc(x.artist||'')}</small></span><i class="${ytOk(x)?'si':''}">${ytOk(x)?'▶ con video':'sin video'}</i></a><button class="add" data-add="${esc(x.k)}" aria-label="Sumar ${esc(x.title)} a tu lista">+</button></div>`).join('')||'<p class="sub">No hay ningún tema con ese nombre.</p>';qPaint()};
@@ -367,7 +367,7 @@ function list(all){
 let framing=false;
 function open_(d){
   $('#p-lista').hidden=true;$('.tabs').hidden=$('#inst').hidden=false;$('#p-tocar').classList.remove('sinv');$('#nov').hidden=true;
-  song=d;$('#back').textContent='‹ Temas';$('#back').href='aprender.html';$('#back').setAttribute('aria-label','Volver a la lista de temas');document.title='Musikero · Aprender · '+d.title;$('#ttl').textContent=d.title;$('#sub').textContent=d.artist||'';build(d);
+  song=d;$('#back').textContent='‹ Temas';$('#back').href='aprender.html';$('#back').setAttribute('aria-label','Volver a la lista de temas');document.title='Aprender · '+d.title;$('#ttl').textContent=d.title;$('#sub').textContent=d.artist||'';build(d);
   if(!ev.length){$('.tabs').hidden=true;say('Este tema todavía no tiene acordes.');return}
   if(!SY.video){$('#p-tocar').classList.add('sinv');$('#nov').hidden=false;$('#nov').innerHTML=`<h2>${ytOk(d)?'El video no coincide con el cifrado':'Este tema todavía no tiene video'}</h2><p class="sub">Los acordes y la letra ya los podés ver en las otras dos pestañas.</p><a class="abtn pconly" href="cargar.html?k=${encodeURIComponent(d.k)}">Ponerle el video</a><p class="sub nopc">El video se le pone desde la compu, con Chrome o Edge.</p>`}
   draw();{const m=Q.find(x=>x.i===qi&&x.k===d.k)||Q.find(x=>x.k===d.k);if(m&&m.i!==qi){qi=m.i;store.set('ap.qi',qi)}}qPaint();show(location.hash.slice(1));if(!framing){framing=true;requestAnimationFrame(frame)}

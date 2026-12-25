@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Musikero</title>
-<meta name="description" content="Musikero: acordes para tocar con amigos. Cada uno elige su instrumento y todos siguen la misma línea de tiempo, sincronizados.">
+<title>Acordes para tocar con amigos</title>
+<meta name="description" content="Acordes para tocar con amigos. Cada uno elige su instrumento y todos siguen la misma línea de tiempo, sincronizados.">
 <meta name="theme-color" content="#f7fbff">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Musikero">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Crect width=%2264%22 height=%2264%22 rx=%2214%22 fill=%22%230b2545%22/%3E%3Ctext x=%2228%22 y=%2246%22 font-family=%22Arial%22 font-weight=%22700%22 font-size=%2238%22 text-anchor=%22middle%22 fill=%22%23fff%22%3EM%3C/text%3E%3Ccircle cx=%2250%22 cy=%2244%22 r=%225%22 fill=%22%23f2a92b%22/%3E%3C/svg%3E">
+<meta name="apple-mobile-web-app-title" content="Acordes">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Crect width=%2264%22 height=%2264%22 rx=%2214%22 fill=%22%230b2545%22/%3E%3Cg stroke=%22%23f2a900%22 stroke-width=%224%22 stroke-linecap=%22round%22%3E%3Cpath d=%22M32 9v7M32 48v7M9 32h7M48 32h7M15.7 15.7l5 5M43.3 43.3l5 5M15.7 48.3l5-5M43.3 20.7l5-5%22/%3E%3C/g%3E%3Ccircle cx=%2232%22 cy=%2232%22 r=%2210%22 fill=%22%23f2a900%22/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
 <style>
@@ -70,7 +70,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .sw[aria-pressed=true]{background:var(--ch)}.sw[aria-pressed=true]::after{transform:translateX(24px)}
 .home{position:fixed;inset:0;z-index:9;background:var(--bg);overflow:auto;padding:16px max(4vw,16px) 110px}
 .hwrap{max-width:720px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
-.hhead{min-height:44px;display:flex;justify-content:space-between;align-items:center}.hhead .brand{font-size:36px;flex:none}.hhead{gap:14px}.hhead .roombtn{flex:0 1 auto;min-width:0}
+.hhead{min-height:44px;display:flex;justify-content:flex-end;align-items:center}.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}.hhead{gap:14px}.hhead .roombtn{flex:0 1 auto;min-width:0}
 /* a la vista mientras la app está en prueba */
 .bugb{flex:none;border-radius:999px;border-color:light-dark(#b42318,#ff8a7a);color:light-dark(#b42318,#ff8a7a);font-weight:700}
 .bugt b{color:light-dark(#b42318,#ff8a7a)}.hhead{flex-wrap:wrap;row-gap:8px}
@@ -92,7 +92,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .tools button{min-height:50px;padding:3px 6px;line-height:1.2;background:var(--bg)}.tools b,.tools small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tools small{font-size:13px;color:var(--mute)}
 .more{flex:none;width:44px;padding:0;border:0;background:none;font-size:22px;line-height:1}
 .welcome{position:fixed;inset:0;z-index:11;background:var(--bg);overflow:auto;padding:36px max(5vw,20px) 30px}.welcome>div{max-width:560px;margin:0 auto}
-.welcome .brand{font-size:44px}.welcome h2{font-size:34px;line-height:1.1;margin:22px 0 6px}
+.welcome h1{font-size:34px;line-height:1.1;margin:0 0 6px}
 .toast{position:fixed;left:50%;bottom:150px;transform:translateX(-50%);z-index:12;max-width:min(92vw,460px);width:max-content;background:var(--ink);color:var(--bg);border-radius:12px;padding:12px 16px;font-size:15px}
 .link{border:0;background:none;padding:0 4px;color:var(--ch);text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hlist h2{margin:6px 0 0;font-size:30px}
@@ -322,7 +322,7 @@ label{display:block;font-size:14px;color:var(--mute);margin:12px 0 4px}
 </style>
 <section class="home" id="home" aria-label="Inicio">
   <div class="hwrap">
-    <div class="hhead"><h1 class="brand">Musikero<i>.</i></h1><button class="bugb" data-act="bug">Avisar una falla</button><button class="roombtn" id="hRoom" data-act="room" hidden></button></div>
+    <div class="hhead"><h1 class="vh">Inicio</h1><button class="bugb" data-act="bug">Avisar una falla</button><button class="roombtn" id="hRoom" data-act="room" hidden></button></div>
     <div class="band" aria-hidden="true"><i></i><svg width="24" height="24" viewBox="0 0 26 26"><g stroke="#f2a900" stroke-width="2" stroke-linecap="round"><path d="M13 1v4M13 21v4M1 13h4M21 13h4M4.5 4.5l2.8 2.8M18.7 18.7l2.8 2.8M4.5 21.5l2.8-2.8M18.7 7.3l2.8-2.8"/></g><circle cx="13" cy="13" r="5.5" fill="#f2a900"/></svg><i></i></div>
     <nav class="tabs" aria-label="Secciones"><button data-act="tab" data-v="tocar"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0a3 3 0 0 1 6 0M20 16a3 3 0 1 1-6 0a3 3 0 0 1 6 0"/></svg>Tocar</button><button data-act="tab" data-v="aprender"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9l10-5 10 5-10 5zM6 11.500v5c3 3 9 3 12 0v-5M22 9v6"/></svg>Aprender</button><button data-act="tab" data-v="sala"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11a3.5 3.5 0 1 0 0-7a3.5 3.5 0 0 0 0 7M2 20c0-4 3-6 7-6s7 2 7 6M16 4.500a3.500 3.500 0 0 1 0 6M18.500 14.500c2.300 .8 3.500 2.700 3.500 5.500"/></svg>Sala</button><button data-act="tab" data-v="afinador"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17a9 9 0 0 1 18 0M12 17l4-6"/></svg>Afinador</button></nav>
     <div class="seg" id="subTocar" role="group" aria-label="Qué tocar"><button data-act="tab" data-v="canciones">Covers</button><button data-act="tab" data-v="jam">Jam</button></div>
@@ -408,8 +408,7 @@ label{display:block;font-size:14px;color:var(--mute);margin:12px 0 4px}
   </div>
 </section>
 <section class="welcome" id="welcome" aria-label="Bienvenida" hidden><div>
-  <h1 class="brand">Musikero<i>.</i></h1>
-  <h2>¿Qué tocás?</h2>
+  <h1>¿Qué tocás?</h1>
   <p style="margin:0 0 16px;color:var(--mute)">Cada tema te aparece adaptado a tu instrumento. Lo podés cambiar cuando quieras.</p>
   <div class="chips ichips" id="wChips" role="group" aria-label="Instrumento"></div>
   <label for="wNick" style="margin-top:20px">Tu nombre, para cuando toques con otros</label>
@@ -496,12 +495,12 @@ C*2   D   Em*0.5
   <button class="x" data-act="close">Cerrar</button>
   <h2 id="btH">Cargar varios temas seguidos</h2>
   <div id="btAlb" hidden>
-    <p class="status" style="margin-top:0">Escribí el artista y el disco: Musikero busca solo los temas, el orden y cuánto dura cada uno. Después tocá «Escuchar la pestaña», elegí la pestaña de YouTube con el disco (playlist o video del disco completo), tildá «Compartir audio de la pestaña» y dale play desde el primer tema. Dejá esta pestaña abierta.</p>
+    <p class="status" style="margin-top:0">Escribí el artista y el disco: la app busca sola los temas, el orden y cuánto dura cada uno. Después tocá «Escuchar la pestaña», elegí la pestaña de YouTube con el disco (playlist o video del disco completo), tildá «Compartir audio de la pestaña» y dale play desde el primer tema. Dejá esta pestaña abierta.</p>
     <div class="grid2"><div><label for="btAA">Artista</label><input id="btAA" autocomplete="off"></div><div><label for="btAD">Disco</label><input id="btAD" autocomplete="off"></div></div>
     <div class="row" style="margin-top:10px"><button data-act="btalb" id="btAlbGo">Buscar disco</button></div>
     <div id="btAlbPick" hidden><label for="btAlbSel">Edición del disco</label><select id="btAlbSel"></select></div>
   </div>
-  <p class="status" style="margin-top:0" id="btHelp">Escribí los temas <b>en el mismo orden que la playlist</b>, uno por renglón: <i>Título - Artista</i>. Tocá «Escuchar la pestaña», elegí la pestaña de YouTube con la playlist, tildá «Compartir audio de la pestaña» y dale play desde el primer tema. Musikero corta tema por tema en los silencios, saltea las publicidades y guarda cada uno en la biblioteca. Funciona en Chrome o Edge en la compu; dejá esta pestaña abierta.</p>
+  <p class="status" style="margin-top:0" id="btHelp">Escribí los temas <b>en el mismo orden que la playlist</b>, uno por renglón: <i>Título - Artista</i>. Tocá «Escuchar la pestaña», elegí la pestaña de YouTube con la playlist, tildá «Compartir audio de la pestaña» y dale play desde el primer tema. La app corta tema por tema en los silencios, saltea las publicidades y guarda cada uno en la biblioteca. Funciona en Chrome o Edge en la compu; dejá esta pestaña abierta.</p>
   <label for="btList" id="btListL">Temas (uno por renglón)</label>
   <textarea id="btList" rows="8" placeholder="Amores como el nuestro - Los Charros&#10;Noche con amigos - Intoxicados&#10;De la guitarra - Intoxicados"></textarea>
   <div class="row" style="margin-top:12px"><button class="primary" data-act="btgo" id="btGo">Escuchar la pestaña</button><button class="primary" data-act="btstop" id="btStop" hidden>■ Terminar</button></div>
@@ -516,7 +515,7 @@ C*2   D   Em*0.5
     <div class="row" style="margin-top:12px"><button class="primary" data-act="adyt">Cargar todo con el video</button></div>
     <p style="margin:10px 0 0"><a href="cargar.html?lista" style="color:var(--ch);font-weight:700">Cargar un disco o una lista de YouTube</a></p>
     <p class="status" id="adLm">Acordes, letra y video sincronizado en una sola pasada, y queda listo para aprenderlo.</p></div>
-  <p class="status" style="margin-top:0"><b class="pconly">O sin video: </b>Poné el tema a sonar y Musikero saca solo el tempo, el tono, los acordes compás por compás y la letra.</p>
+  <p class="status" style="margin-top:0"><b class="pconly">O sin video: </b>Poné el tema a sonar y la app saca sola el tempo, el tono, los acordes compás por compás y la letra.</p>
   <div class="grid2"><div><label for="adT">Título</label><input id="adT" autocomplete="off"></div><div><label for="adA">Artista</label><input id="adA" autocomplete="off"></div></div>
   <p class="status" id="adVer" hidden></p>
   <div class="row" style="margin-top:12px">
@@ -1645,7 +1644,7 @@ function adCompose(){
 function adSave(){
   if(!AD.res)return;hideAll();openEditor(null);AD.keep=true;
   $('#fT').value=$('#adT').value.trim();$('#fA').value=$('#adA').value.trim();$('#fB').value=Math.round(AD.res.bpm);$('#fC').value='4';$('#fK').value=AD.res.key;$('#fX').value=AD.text;
-  $('#edMsg').textContent='Revisá lo que detectó Musikero (podés corregir cualquier acorde acá mismo) y tocá Guardar: queda en la biblioteca compartida para todos.';
+  $('#edMsg').textContent='Revisá lo que detectó la app (podés corregir cualquier acorde acá mismo) y tocá Guardar: queda en la biblioteca compartida para todos.';
 }
 
 /* ---------- carga en tanda: una playlist sonando en otra pestaña, tema por tema ---------- */
@@ -2262,7 +2261,7 @@ async function bugSend(){
   $('#bugBtn').disabled=true;$('#bugMsg').textContent='Mandando…';
   try{await inTime(bugFlush(),8000)}catch(e){}
   $('#bugBtn').disabled=false;$('#bugIn').value='';
-  $('#bugMsg').textContent=bugPend().some(x=>x.id===id)?'Quedó guardado en este dispositivo. Se manda solo cuando vuelvas a abrir Musikero con conexión.':'¡Gracias! Ya nos llegó.';
+  $('#bugMsg').textContent=bugPend().some(x=>x.id===id)?'Quedó guardado en este dispositivo. Se manda solo cuando vuelvas a abrir la app con conexión.':'¡Gracias! Ya nos llegó.';
 }
 
 /* ---------- eventos ---------- */
@@ -2383,7 +2382,7 @@ function act(a,el){
     case'arrgo':nick=$('#arrNick').value.trim().slice(0,30);store.set('nick',nick);inst=$('#arrInst').value;store.set('inst',inst);store.set('wel',1);$('#nickIn').value=nick;
       $('#arrive').hidden=true;hideAll();showHome(false);render();beat();break;
     case'sharelink':{const u=roomLink(),copy=()=>{try{navigator.clipboard.writeText(u).then(()=>roomMsg('Link copiado: pegalo en WhatsApp.'),()=>roomMsg('Copialo a mano: '+u))}catch(e){roomMsg('Copialo a mano: '+u)}};
-      if(navigator.share)navigator.share({title:'Musikero',text:'Entrá a tocar a la sala '+roomName(roomCode),url:u}).catch(e=>{if(e.name!=='AbortError')copy()});else copy();break}
+      if(navigator.share)navigator.share({title:'Sala para tocar juntos',text:'Entrá a tocar a la sala '+roomName(roomCode),url:u}).catch(e=>{if(e.name!=='AbortError')copy()});else copy();break}
     case'leave':$('#arrive').hidden=true;back='';store.set('sala',null);leaveRoom();break;
   }
 }
